@@ -69,8 +69,8 @@ Real-shaped before/after pairs for the contexts the skill cares about — PR des
 
 > :ticket: SYNC-1234 — queue retry with DLQ
 >
-> PR: https://tfs01.tipalti.com:8080/tfs/.../pullrequest/9876
-> Jira: https://jira.tipalti.com:7000/browse/SYNC-1234
+> PR: https://git.example.com/.../pullrequest/9876
+> Jira: https://jira.example.com/browse/SYNC-1234
 >
 > Changes retries to capped exponential backoff and routes terminal errors to `sync-dlq`. Review when you have a sec :pray:
 
