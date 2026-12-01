@@ -11,6 +11,14 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.4.2] - 2026-12-01
+
+> The one-off importer (`import.mjs`) and its `pending-adaptation/` staging folder are gone; the plugin no longer pulls from another repo.
+
+### Removed
+
+- **`import.mjs` and `npm run import`.** The initial migration is done, so the importer, its rename and protection tables, and the `pending-adaptation/` folder are removed, along with the README section that documented them.
+
 ## [2.4.1] - 2026-11-21
 
 > Git-ignored files (.env.local, backups/, scratch) can be edited on a base branch; the guard no longer sends you to the shell for machine config.
