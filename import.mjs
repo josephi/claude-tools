@@ -124,9 +124,17 @@ const RENAMED_ADAPTATIONS = {
   'rules/slack-formatting.md':        'rules/chat-formatting.md',
   'skills/slack-formatting':          'rules/chat-formatting.md',
   'skills/jira':                      'skills/github-issues',
-  'skills/syncapp-git-conventions':   'skills/git-conventions',
   'skills/slack-nontechnical':        'skills/chat-nontechnical',
 };
+
+const RENAMED_ADAPTATION_PATTERNS = [
+  [/^skills\/[a-z0-9]+-git-conventions$/, 'skills/git-conventions'],
+];
+
+function renamedAdaptation(key) {
+  if (RENAMED_ADAPTATIONS[key]) return RENAMED_ADAPTATIONS[key];
+  return RENAMED_ADAPTATION_PATTERNS.find(([pattern]) => pattern.test(key))?.[1];
+}
 
 // Verbatim items the personal tree has locally diverged from. Upstream tags
 // them portable/verbatim, but here they carry personal-flow edits that a
@@ -134,7 +142,7 @@ const RENAMED_ADAPTATIONS = {
 // upstream drifts, so the divergence can be re-merged by hand. Keys are
 // source-side `<kind>/<name>`.
 //   - rules/pr-review-via-agent.md : personal-only "Standalone vs integration" section
-//   - rules/git-per-task.md        : upstream enforcement prose is tip-sync-specific
+//   - rules/git-per-task.md        : upstream enforcement prose is work-specific
 //   - skills/plan-workflow         : Jira handoff paragraph rewritten for GitHub Issues
 //   - skills/deslop                : trigger list uses Discord / GitHub Issues
 //   - skills/worktree-manager      : uses ${CLAUDE_SKILL_DIR} rather than a fixed config dir
@@ -193,7 +201,7 @@ async function processItem({ kind, name, srcPath, isDir }) {
   if (c.portable === 'adapt') {
     // If the live tree has a renamed counterpart, treat it as adapted and skip.
     const renameKey = `${kind}/${name}`;
-    const renamedTo = RENAMED_ADAPTATIONS[renameKey];
+    const renamedTo = renamedAdaptation(renameKey);
     if (renamedTo) {
       const renamedLive = join(HERE, renamedTo);
       if (existsSync(renamedLive)) {

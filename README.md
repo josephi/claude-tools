@@ -153,12 +153,12 @@ Actual location on this machine: `~/repos/sync-group-tools/ai-tools/`.
 | `audience/personal` or `audience/both` + `portable/adapt` | Dropped into `pending-adaptation/<kind>/<name>` on first import; manually rewire integrations then move to live tree |
 | `internal: true` | Skipped |
 
-### Known renames (import.mjs `RENAMED_ADAPTATIONS`)
+### Known renames (import.mjs `RENAMED_ADAPTATIONS` / `RENAMED_ADAPTATION_PATTERNS`)
 
 - `rules/slack-formatting.md` → `rules/chat-formatting.md`
 - `skills/slack-formatting` → `rules/chat-formatting.md` (upstream promoted the rule to a skill; here it stays a rule)
 - `skills/jira` → `skills/github-issues`
-- `skills/syncapp-git-conventions` → `skills/git-conventions`
+- `skills/<org>-git-conventions` → `skills/git-conventions`
 - `skills/slack-nontechnical` → `skills/chat-nontechnical`
 - `hooks/lib/jira-key.mjs` → `hooks/lib/issue-ref.mjs` (Jira keys → GitHub issue refs)
 - `skills/coralogix-dashboards` → `skills/gcp-logging`
