@@ -94,7 +94,7 @@ step('rejects an out-of-range number', () => {
 });
 
 step('the work-era Jira shapes no longer parse', () => {
-  for (const t of ['SYNC-27347', 'op-123', 'utf-8', 'CVE-2024-1234']) {
+  for (const t of ['PROJ-27347', 'op-123', 'utf-8', 'CVE-2024-1234']) {
     assert.equal(findIssueRef(t), null, t);
   }
 });

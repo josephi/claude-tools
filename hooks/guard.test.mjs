@@ -285,7 +285,7 @@ try {
   });
 
   step('allows the same Edit after switching to a task branch', () => {
-    G(['checkout', '-b', 'feature/sync-2_y'], work);
+    G(['checkout', '-b', 'feature/proj-2_y'], work);
     assert.equal(run({ hook_event_name: 'PreToolUse', ...write('Edit', join(work, 'a.txt')) }, work), null);
   });
 
@@ -301,14 +301,14 @@ try {
     writeFileSync(join(other, 'x.txt'), 'x\n');
     G(['add', '.'], other);
     G(['commit', '-m', 'init'], other);
-    G(['checkout', '-b', 'feature/sync-3_z'], other);
+    G(['checkout', '-b', 'feature/proj-3_z'], other);
 
     const res = run({ hook_event_name: 'PreToolUse', ...write('Edit', join(other, 'x.txt')) }, work);
     assert.equal(res, null, 'target repo is on a feature branch; cwd must not decide');
   });
 
   step('an edit into a master repo is denied even when cwd is on a feature branch', () => {
-    G(['checkout', 'feature/sync-2_y'], work);
+    G(['checkout', 'feature/proj-2_y'], work);
     const other2 = join(temps[0], 'other-repo-2');
     execFileSync('git', ['init', '-b', 'master', other2], { stdio: 'ignore' });
     G(['config', 'user.email', 't@t'], other2);
@@ -323,7 +323,7 @@ try {
   });
 
   step('a new file in a not-yet-existing directory falls back to cwd', () => {
-    G(['checkout', 'feature/sync-2_y'], work);
+    G(['checkout', 'feature/proj-2_y'], work);
     const res = run({
       hook_event_name: 'PreToolUse',
       ...write('Write', join(work, 'brand', 'new', 'deep', 'file.js')),
@@ -356,7 +356,7 @@ try {
   });
 
   step('allows the same redirect on a task branch', () => {
-    G(['checkout', 'feature/sync-2_y'], work);
+    G(['checkout', 'feature/proj-2_y'], work);
     assert.equal(run({ hook_event_name: 'PreToolUse', ...bash(`cat > ${join(work, 'a.txt')}`) }, work), null);
   });
 

@@ -11,7 +11,7 @@ Claude Code's worktree feature creates dirs with adjective-style names (`goofy-m
 
 ## What it does
 
-1. **Renames worktree dirs** to match their branch — `feature/sync-26571_xyz` → `feature__sync-26571_xyz`.
+1. **Renames worktree dirs** to match their branch — `feature/proj-26571_xyz` → `feature__proj-26571_xyz`.
 2. **Runs `init-worktree`** if dependencies haven't been linked.
 3. **Generates an editor multi-root workspace file** at `<repo>/<repo-name>.code-workspace` listing main + every worktree.
 4. **Generates a Zed launcher script** at `<repo>/.claude/open-in-zed.sh`.
@@ -27,7 +27,7 @@ Run `node ${CLAUDE_SKILL_DIR}/scripts/manage.mjs <subcommand>` for any of these:
 |---|---|
 | Inside a fresh agent worktree, just switched to a real branch via `task-start` | `init` then `sync-workspace` (rename happens later from main) |
 | Inside the main checkout, want to clean up + sync | `all` |
-| Want to know if a worktree already exists for SYNC-26571 | `find-task sync-26571` |
+| Want to know if a worktree already exists for PROJ-26571 | `find-task proj-26571` |
 | Just added or removed a worktree manually | `sync-workspace` |
 | Want to remove worktrees whose PRs already merged | `prune-merged --apply` |
 | Just want to see state | `scan` |
@@ -55,7 +55,7 @@ If the current directory is a worktree (not the main checkout):
 
 When `rename` (or `all`) successfully renames a worktree dir, **print the new dir name to the user and suggest renaming the Claude Code session to match**. Example:
 
-> Renamed to `chore__sync-26726_clean-unused-deps`. Suggest renaming this Claude session to the same name (`/rename chore__sync-26726_clean-unused-deps`) so the session list stays aligned with the worktree.
+> Renamed to `chore__proj-26726_clean-unused-deps`. Suggest renaming this Claude session to the same name (`/rename chore__proj-26726_clean-unused-deps`) so the session list stays aligned with the worktree.
 
 Why: the session label otherwise still shows the old agent-generated adjective name (e.g. `cosmic-zooming-bubble`), which makes it hard to find the right session later. Emit the nudge every time, not just the first.
 
@@ -69,9 +69,9 @@ Branch slashes become double-underscores in the dir name:
 
 | Branch | Worktree dir |
 |---|---|
-| `feature/sync-26571_wizard-api-ts-framework` | `feature__sync-26571_wizard-api-ts-framework` |
-| `fix/sync-26548_handle-null` | `fix__sync-26548_handle-null` |
-| `chore/sync-26285_nx-spike` | `chore__sync-26285_nx-spike` |
+| `feature/proj-26571_wizard-api-ts-framework` | `feature__proj-26571_wizard-api-ts-framework` |
+| `fix/proj-26548_handle-null` | `fix__proj-26548_handle-null` |
+| `chore/proj-26285_nx-spike` | `chore__proj-26285_nx-spike` |
 
 Detached HEADs and worktrees on agent-style branches (`worktree-*`) are left alone.
 

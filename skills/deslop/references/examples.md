@@ -29,7 +29,7 @@ Real-shaped before/after pairs for the contexts the skill cares about — PR des
 > ## Key Changes
 >
 > - Retries now capped at 3 attempts with 2s / 4s / 8s backoff (was: no cap, no backoff)
-> - Dead-letter queue `sync-dlq` receives failed jobs with original payload
+> - Dead-letter queue `events-dlq` receives failed jobs with original payload
 > - Logs the retry attempt number and the final terminal error
 >
 > ## Test plan
@@ -61,18 +61,18 @@ Real-shaped before/after pairs for the contexts the skill cares about — PR des
 > I've just opened a PR that introduces some exciting new changes to our retry logic. This is a pivotal update that will seamlessly integrate with our existing infrastructure to foster more robust error handling in our event processing pipeline.
 >
 > — PR: [here](https://...)
-> — Jira: [SYNC-1234](https://...)
+> — Jira: [PROJ-1234](https://...)
 >
 > Would love to get some eyes on this when you have a moment! :pray:
 
 **After**
 
-> :ticket: SYNC-1234 — queue retry with DLQ
+> :ticket: PROJ-1234 — queue retry with DLQ
 >
 > PR: https://git.example.com/.../pullrequest/9876
-> Jira: https://jira.example.com/browse/SYNC-1234
+> Jira: https://jira.example.com/browse/PROJ-1234
 >
-> Changes retries to capped exponential backoff and routes terminal errors to `sync-dlq`. Review when you have a sec :pray:
+> Changes retries to capped exponential backoff and routes terminal errors to `events-dlq`. Review when you have a sec :pray:
 
 ---
 
@@ -90,7 +90,7 @@ Real-shaped before/after pairs for the contexts the skill cares about — PR des
 >
 > Current state: retries are uncapped and terminal errors silently drop.
 >
-> Target state: up to 3 retries with 2s / 4s / 8s backoff; terminal errors → `sync-dlq` with original payload.
+> Target state: up to 3 retries with 2s / 4s / 8s backoff; terminal errors → `events-dlq` with original payload.
 >
 > Acceptance criteria:
 > - Retriable error retries up to 3 times then routes to DLQ
