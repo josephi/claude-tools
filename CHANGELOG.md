@@ -11,6 +11,14 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.5.0] - 2026-12-03
+
+> New `bench-portable` build for Claude Desktop (Cowork) and Claude chat on web and mobile: conventions, review checklists and the agent personas as skills, from the same sources.
+
+### Added
+
+- **`npm run build:portable`.** Writes `dist/bench-portable.plugin` for Cowork, one upload-ready zip per skill under `dist/claude-ai/skills/` for claude.ai (which syncs to the mobile apps), and `dist/claude-ai/project-instructions.md` for a Project's always-on rules. `portable/manifest.json` picks what ships: rules become a `bench-conventions` skill (minus tool routing), the seven agents become persona skills, and only skills that need no shell are included. Frontmatter is cut to `name` and `description` and validated, since claude.ai rejects other keys.
+
 ## [2.4.2] - 2026-12-01
 
 > The one-off importer (`import.mjs`) and its `pending-adaptation/` staging folder are gone; the plugin no longer pulls from another repo.

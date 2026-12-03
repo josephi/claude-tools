@@ -25,6 +25,20 @@ To register the marketplace by hand instead, add to `<config-dir>/plugins/known_
 
 `<config-dir>` is `$CLAUDE_CONFIG_DIR` when set, else `~/.claude`. This profile normally runs with `CLAUDE_CONFIG_DIR=~/.claude-personal`.
 
+### Claude Desktop (Cowork) and mobile
+
+The **Code** tab in Claude Desktop is Claude Code, so it installs `bench` as above. For Cowork and for Claude chat on web and mobile, build the portable variant:
+
+```
+npm run build:portable
+```
+
+- `dist/bench-portable.plugin`: open it in Cowork to install.
+- `dist/claude-ai/skills/*.zip`: upload each in claude.ai Settings → Capabilities; they sync to the iOS and Android apps.
+- `dist/claude-ai/project-instructions.md`: paste into a Project's instructions for always-on rules.
+
+It carries the conventions, review checklists, writing skills and agent personas. Hooks and shell-bound skills stay in the full plugin; see `portable/README.md`.
+
 ## What's included
 
 | Type | Count | Examples |
