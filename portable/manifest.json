@@ -1,0 +1,30 @@
+{
+  "pluginName": "bench-portable",
+  "description": "bench conventions, review checklists and specialist personas for Claude chat (desktop, web, mobile) and Cowork. No hooks, no shell helpers: works from pasted or attached code.",
+  "skills": [
+    "chat-nontechnical",
+    "deslop",
+    "git-conventions",
+    "log-standards",
+    "plan-workflow",
+    "review-dotnet",
+    "review-javascript",
+    "review-sql",
+    "testing-conventions"
+  ],
+  "agentsAsSkills": [
+    "business-analyst",
+    "code-reviewer",
+    "qa-automation",
+    "scrum-master",
+    "scrutinizer",
+    "senior-developer",
+    "solution-architect"
+  ],
+  "rules": {
+    "skillName": "bench-conventions",
+    "description": "Joseph's engineering conventions: execution style, git per task, PR labels and review etiquette, code comments, Node import style, test principles, chat formatting, prior art first. TRIGGER when writing or reviewing code, planning a change, drafting a PR, commit or review comment, or posting to Discord / GitHub Discussions.",
+    "exclude": ["bench-tools-first"]
+  },
+  "portableNotice": "> **Portable build.** This runs in Claude chat (desktop, web, mobile) or Cowork, where there may be no shell, git, `gh`, repo checkout or subagents. Work from what the user pastes or attaches. When a step needs a tool that is not available, skip it and say so in one line, or hand the user the exact command to run."
+}
