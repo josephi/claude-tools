@@ -16,30 +16,9 @@ const FLAGS = new Set(argv.slice(2).filter((a) => a.startsWith('--')));
 const QUIET = FLAGS.has('--quiet');
 
 const VALID_MODELS = new Set(['haiku', 'sonnet', 'opus', 'inherit']);
-const VALID_AUDIENCE = new Set(['work', 'personal', 'both']);
-const VALID_PORTABLE = new Set(['verbatim', 'adapt', 'none']);
 
 const errors = [];
 const warnings = [];
-
-function parseInlineTags(s) {
-    if (!s || !s.startsWith('[') || !s.endsWith(']')) return [];
-    return s.slice(1, -1).split(',').map((t) => t.trim()).filter(Boolean);
-}
-
-function validateRoutingTags(frontmatter, relPath) {
-    const tags = parseInlineTags(frontmatter.tags);
-    if (tags.length === 0) {
-        err(relPath, 'frontmatter missing required `tags` (audience/* and portable/*)');
-        return;
-    }
-    const audiences = tags.filter((t) => t.startsWith('audience/')).map((t) => t.slice('audience/'.length));
-    const portables = tags.filter((t) => t.startsWith('portable/')).map((t) => t.slice('portable/'.length));
-    if (audiences.length !== 1) err(relPath, `expected exactly one audience/* tag, found ${audiences.length}`);
-    else if (!VALID_AUDIENCE.has(audiences[0])) err(relPath, `invalid audience "${audiences[0]}" (expected ${[...VALID_AUDIENCE].join(', ')})`);
-    if (portables.length !== 1) err(relPath, `expected exactly one portable/* tag, found ${portables.length}`);
-    else if (!VALID_PORTABLE.has(portables[0])) err(relPath, `invalid portable "${portables[0]}" (expected ${[...VALID_PORTABLE].join(', ')})`);
-}
 
 function err(file, msg) { errors.push({ file, msg }); }
 function warn(file, msg) { warnings.push({ file, msg }); }
@@ -127,12 +106,6 @@ async function lintMarkdownFile(absPath, relPath, kind, expectedName) {
 
     if (kind === 'rule') {
         if (!frontmatter.description) err(relPath, 'frontmatter missing required key: description');
-    }
-
-    // Routing tags required on every non-internal skill, every agent, every rule.
-    const isInternal = frontmatter.internal === 'true' || frontmatter.internal === true;
-    if ((kind === 'skill' && !isInternal) || kind === 'agent' || kind === 'rule') {
-        validateRoutingTags(frontmatter, relPath);
     }
 
     if (!body || body.trim().length < 50) {

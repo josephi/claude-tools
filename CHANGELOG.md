@@ -18,6 +18,10 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 ### Removed
 
 - **`import.mjs` and `npm run import`.** The initial migration is done, so the importer, its rename and protection tables, and the `pending-adaptation/` folder are removed, along with the README section that documented them.
+- **`audience/*` / `portable/*` lint check.** Only the importer read these tags, so `npm run lint` no longer requires them.
+
+### Changed
+
 - **Neutral examples.** Example ticket keys, branch names and hostnames in skills, tests and docs now use `PROJ-` and `example.com`.
 
 ## [2.4.1] - 2026-11-21
