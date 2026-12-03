@@ -11,6 +11,19 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.4.2] - 2026-12-01
+
+> The one-off importer (`import.mjs`) and its `pending-adaptation/` staging folder are gone; the plugin no longer pulls from another repo.
+
+### Removed
+
+- **`import.mjs` and `npm run import`.** The initial migration is done, so the importer, its rename and protection tables, and the `pending-adaptation/` folder are removed, along with the README section that documented them.
+- **`audience/*` / `portable/*` lint check.** Only the importer read these tags, so `npm run lint` no longer requires them.
+
+### Changed
+
+- **Neutral examples.** Example ticket keys, branch names and hostnames in skills, tests and docs now use `PROJ-` and `example.com`.
+
 ## [2.4.1] - 2026-11-21
 
 > Git-ignored files (.env.local, backups/, scratch) can be edited on a base branch; the guard no longer sends you to the shell for machine config.
@@ -101,7 +114,7 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 
   `session-identity` names the session and the terminal tab from the branch. `check-init` asks for `setup` after an install or update, and renders this changelog.
 
-- **`issue-ref`, replacing the work plugin's Jira-key detection.** A Jira key (`SYNC-27347`) carries its own signal in the letter prefix; a GitHub issue is a bare number and carries none. So detection is marker-driven — `#42`, `gh-42`, `issue 42` — and a bare number never matches. That drops the entire denylist the work version needed (`utf-8`, `sha-256`, `CVE-2024-1234`) because nothing matches without a marker in the first place.
+- **`issue-ref`, replacing the work plugin's Jira-key detection.** A Jira key (`PROJ-27347`) carries its own signal in the letter prefix; a GitHub issue is a bare number and carries none. So detection is marker-driven — `#42`, `gh-42`, `issue 42` — and a bare number never matches. That drops the entire denylist the work version needed (`utf-8`, `sha-256`, `CVE-2024-1234`) because nothing matches without a marker in the first place.
 
 - **The five project-aware skills**, previously stranded in an unmerged PR: `personal-projects` (the writer) plus `github-context`, `gcloud-auth`, `chrome-debug` and `deploy-status` (the readers), all sharing the `projects.<key>` registry in `<config-dir>/settings.local.json`. `.mcp.json` ships the `chrome-devtools` server alongside them.
 

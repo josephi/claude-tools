@@ -77,7 +77,6 @@ scripts/            test runner, linter, trigger eval
 claude/settings.json  recommended permissions setup offers to merge
 commands/           slash command prompts (placeholder)
 bin/                shell helpers (project-key, project-cfg), called from skills as ${CLAUDE_SKILL_DIR}/../../bin
-pending-adaptation/ staging area for items pulled from the work repo
 CLAUDE.md           compiled plugin context (generated from rules/)
 CHANGELOG.md        read by check-init to report what changed after an update
 install-questions.json  prompts setup asks on first run
@@ -129,52 +128,3 @@ Rules live in `rules/*.md`. Each file has YAML frontmatter then a body. After ed
 ```bash
 node generate-claude-md.mjs
 ```
-
-## Pulling from the work repo
-
-Items are pulled from `sync-group-tools/ai-tools` when their `audience` frontmatter is `personal` or `both`.
-
-```bash
-node import.mjs                          # pull personal-classified items
-node import.mjs --dry-run                # show what would happen, no writes
-node import.mjs --source <path>          # override source repo
-node import.mjs --force                  # refresh adapt items already in pending-adaptation/
-```
-
-Default source: `$AI_TOOLS_WORK` or `~/repos/.ai-tools`.
-Actual location on this machine: `~/repos/sync-group-tools/ai-tools/`.
-
-### Routing
-
-| Source tag | Behavior |
-|---|---|
-| `audience/work` | Skipped |
-| `audience/personal` or `audience/both` + `portable/verbatim` | Copied to live tree; re-import overwrites on upstream drift |
-| `audience/personal` or `audience/both` + `portable/adapt` | Dropped into `pending-adaptation/<kind>/<name>` on first import; manually rewire integrations then move to live tree |
-| `internal: true` | Skipped |
-
-### Known renames (import.mjs `RENAMED_ADAPTATIONS`)
-
-- `rules/slack-formatting.md` → `rules/chat-formatting.md`
-- `skills/slack-formatting` → `rules/chat-formatting.md` (upstream promoted the rule to a skill; here it stays a rule)
-- `skills/jira` → `skills/github-issues`
-- `skills/syncapp-git-conventions` → `skills/git-conventions`
-- `skills/slack-nontechnical` → `skills/chat-nontechnical`
-- `hooks/lib/jira-key.mjs` → `hooks/lib/issue-ref.mjs` (Jira keys → GitHub issue refs)
-- `skills/coralogix-dashboards` → `skills/gcp-logging`
-- `skills/prometheus` → `skills/gcp-monitoring`
-- `skills/percy` → `skills/visual-testing`
-
-### Locally adapted verbatim items (import.mjs `PROTECTED_LOCAL`)
-
-Verbatim upstream items that carry personal-flow edits here. The importer never overwrites them; it warns when upstream drifts so the change can be re-merged by hand.
-
-- `rules/pr-review-via-agent.md` — keeps the personal "Standalone vs integration" section
-- `rules/git-per-task.md` — upstream's enforcement prose is specific to the work plugin
-- `skills/plan-workflow` — Jira handoff paragraph rewritten for GitHub Issues
-- `skills/deslop` — trigger list names Discord and GitHub Issues
-- `skills/worktree-manager` — uses `${CLAUDE_SKILL_DIR}` rather than a hardcoded config dir
-
-### Watched directories (import.mjs `WATCHED_DIRS`)
-
-`hooks/` and `scripts/` carry no frontmatter, so the tag routing above cannot see them — which is how the entire hook system went unnoticed for months after it landed upstream. Every file in them is a hand adaptation, so the importer never copies; it records a hash of the upstream tree and tells you when it moves. Bump the hash in `WATCHED_DIRS` once you have reviewed the diff.

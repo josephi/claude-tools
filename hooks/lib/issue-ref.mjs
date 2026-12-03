@@ -1,6 +1,6 @@
 // GitHub issue-reference detection for prompt routing, statusline, and session naming.
 //
-// The work original matched Jira keys (`SYNC-27347`), where the letter prefix
+// The work original matched Jira keys (`PROJ-27347`), where the letter prefix
 // carries most of the signal. A GitHub issue is a bare number, which carries
 // none — "fix the 42 failing tests" must never read as issue 42. So detection
 // is marker-driven rather than shape-driven: a number only counts when

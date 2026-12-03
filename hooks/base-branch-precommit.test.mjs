@@ -98,7 +98,7 @@ try {
 
   step('allows a commit on a task branch', () => {
     const dir = repo();
-    git(dir, ['checkout', '-q', '-b', 'feat/sync-1_x']);
+    git(dir, ['checkout', '-q', '-b', 'feat/proj-1_x']);
     assert.equal(commit(dir, 'a.txt').code, 0);
   });
 
@@ -132,7 +132,7 @@ try {
 
   step('a branch merely containing a base name is not blocked', () => {
     const dir = repo();
-    git(dir, ['checkout', '-q', '-b', 'feat/sync-2_master-cleanup']);
+    git(dir, ['checkout', '-q', '-b', 'feat/proj-2_master-cleanup']);
     assert.equal(commit(dir, 'a.txt').code, 0, 'substring matches must not trip it');
   });
 } finally {

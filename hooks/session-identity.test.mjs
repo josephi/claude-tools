@@ -50,7 +50,7 @@ const BELL = '\x07';
 console.log('\nsession-identity — OSC 0 encoding');
 
 step('wraps the title in ESC ]0; ... BEL', () => {
-  assert.equal(osc0('sync-1__x'), `${ESC}]0;sync-1__x${BELL}`);
+  assert.equal(osc0('proj-1__x'), `${ESC}]0;proj-1__x${BELL}`);
 });
 
 step('is within the CC allowlist (OSC 0/1/2/9/99/777 + BEL)', () => {

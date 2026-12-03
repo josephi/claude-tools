@@ -99,7 +99,7 @@ step('fires on a plain // comment', () => {
 });
 
 step('does not fire on TODO / directive comments', () => {
-  for (const c of ['// TODO(SYNC-1): x', '// eslint-disable-next-line', '// @ts-expect-error', '// prettier-ignore']) {
+  for (const c of ['// TODO(PROJ-1): x', '// eslint-disable-next-line', '// @ts-expect-error', '// prettier-ignore']) {
     assert.ok(!ids(edit('/r/a.js', c)).includes('code-comments'), c);
   }
 });
