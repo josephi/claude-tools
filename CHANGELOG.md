@@ -11,6 +11,14 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.4.3] - 2026-12-26
+
+> The bundled Chrome DevTools server now starts headless in a Claude Code cloud session, where it used to fail for lack of a display.
+
+### Fixed
+
+- **`chrome-devtools` in cloud sessions.** A cloud container has no display, so the server's first call failed with "Missing X server to start the headful browser". Its `--headless` flag now follows `CLAUDE_CODE_REMOTE`, which cloud sessions set to `true`; on a laptop the variable is unset and Chrome opens a window as before.
+
 ## [2.4.2] - 2026-12-01
 
 > The one-off importer (`import.mjs`) and its `pending-adaptation/` staging folder are gone; the plugin no longer pulls from another repo.

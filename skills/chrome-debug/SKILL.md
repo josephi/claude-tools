@@ -36,6 +36,8 @@ There is no desktop Chrome and no profile. The user-scope `chrome-devtools` MCP 
 
 If `new_page` fails with "Could not find Google Chrome", the session is using a plugin-bundled DevTools MCP rather than the user-scope one; use `mcp__chrome-devtools__*` tools, not `mcp__plugin_*`.
 
+A Claude Code cloud session has no user-scope MCP. There the plugin-bundled server starts headless by itself (its `--headless` flag follows `CLAUDE_CODE_REMOTE`), so its `mcp__plugin_*` tools work there too.
+
 ### macOS desktop
 
 The MCP attaches to the **most recently launched** Chrome window, so launch the project's profile first:
