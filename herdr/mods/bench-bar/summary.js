@@ -3,7 +3,9 @@ const STALE_MS = 6 * HOUR;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 export const isReady = (pr) => !pr.isDraft && pr.checks !== "fail" && pr.reviewDecision !== "CHANGES_REQUESTED";
-export const level = (used) => (used >= 90 ? "blocked" : used >= 70 ? "working" : "done");
+export const CLAUDE = { coral: "#d97757", ivory: "#f0eee6", track: "#4a2f38", low: "#e5484d" };
+export const NEARLY_OUT = 90;
+export const usageColor = (used) => (used >= NEARLY_OUT ? CLAUDE.low : CLAUDE.coral);
 export const modelName = (id) => id.replace(/^claude-/, "").replace(/-(\d+)(?:-(\d+))?$/, (_all, major, minor) => ` ${major}${minor ? `.${minor}` : ""}`).replace(/^./, (c) => c.toUpperCase());
 
 export function shortNumber(n) {

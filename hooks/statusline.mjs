@@ -17,7 +17,6 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { saveLimits } from '../skills/fleet/scripts/lib/usage.mjs';
 import { argv, env, stdin, stdout, exit, cwd as processCwd } from 'node:process';
 import { taskContext } from './lib/task-context.mjs';
 import { colorEnabled } from './lib/changelog.mjs';
@@ -108,6 +107,13 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+async function keepLimits(rateLimits) {
+  try {
+    const { saveLimits } = await import('../skills/fleet/scripts/lib/usage.mjs');
+    saveLimits(rateLimits);
+  } catch { /* the line matters more than the numbers */ }
+}
+
 async function main() {
   let dir = processCwd();
   try {
@@ -115,7 +121,7 @@ async function main() {
     if (raw.trim()) {
       const payload = JSON.parse(raw);
       dir = payload.workspace?.current_dir || payload.cwd || dir;
-      try { saveLimits(payload.rate_limits); } catch { /* the line matters more than the numbers */ }
+      await keepLimits(payload.rate_limits);
     }
   } catch { /* no payload — fall back to cwd */ }
 

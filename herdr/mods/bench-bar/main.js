@@ -1,13 +1,14 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, exec, home, nextCommand, openOverlay, props, run, setShared, shared, spaces, theme, window } from "herdr";
-import { isReady, level, limitsAreOld, modelName, prState, segments, shortNumber, sortPrs, until } from "./summary.js";
+import { CLAUDE, NEARLY_OUT, isReady, limitsAreOld, modelName, prState, segments, shortNumber, sortPrs, until, usageColor } from "./summary.js";
 
 const DATA = "bench.bar";
 const REFRESH_MS = 60000;
 const CHECK_MS = 10000;
 const DETAILS = { worktrees: "Open worktrees", prs: "PRs waiting to merge", usage: "Claude usage" };
-const SIZE = { worktrees: [520, 360], prs: [560, 420], usage: [440, 380] };
+const claudeMark = (size) => svg("icons/claude.svg").size(size).flex_none().text_color(CLAUDE.coral);
+const SIZE = { worktrees: [520, 360], prs: [560, 420], usage: [440, 410] };
 
 export default class BenchBar extends View {
   init(_props, cx) {
@@ -58,9 +59,9 @@ export default class BenchBar extends View {
       .on_click(() => this.open(detail)).children(content);
   }
 
-  meter(t, used, width, height = 5) {
-    return div().w(width).h(height).flex_none().rounded_full().bg(t.selected)
-      .child(div().h(height).w(Math.max(2, (width * Math.min(100, used)) / 100)).rounded_full().bg(t[level(used)]));
+  meter(used, width, height = 5) {
+    return div().w(width).h(height).flex_none().rounded_full().bg(CLAUDE.track)
+      .child(div().h(height).w(Math.max(2, (width * Math.min(100, used)) / 100)).rounded_full().bg(usageColor(used)));
   }
 
   bar(t, data) {
@@ -73,9 +74,9 @@ export default class BenchBar extends View {
       .child(this.segment(t, "prs", div().size(7).rounded_full().bg(readyColor), prs))
       .child(div().flex_1())
       .when(Boolean(this.problem), (el) => el.child(div().px(8).text_color(t.working).child(this.problem ?? "")))
-      .child(this.segment(t, "usage", ...(usage.length
-        ? usage.map(([label, window]) => h_flex().gap(6).items_center().child(label).child(this.meter(t, window.used, 54))
-          .child(div().text_color(t[level(window.used)]).child(`${Math.round(window.used)}%`)))
+      .child(this.segment(t, "usage", claudeMark(14), ...(usage.length
+        ? usage.map(([label, window]) => h_flex().gap(6).items_center().child(label).child(this.meter(window.used, 54))
+          .child(div().text_color(window.used >= NEARLY_OUT ? usageColor(window.used) : CLAUDE.ivory).child(`${Math.round(window.used)}%`)))
         : ["Claude usage"])));
   }
 
@@ -115,8 +116,8 @@ export default class BenchBar extends View {
     return [
       label("Your plan, all models together"),
       ...(windows.length ? windows.map(([name, window]) => v_flex().px(10).py(5).gap(5).flex_none()
-        .child(h_flex().justify_between().text_size(13).child(name).child(div().text_color(t[level(window.used)]).child(`${Math.round(window.used)}%`)))
-        .child(this.meter(t, window.used, 400, 6))
+        .child(h_flex().justify_between().text_size(13).child(name).child(div().text_color(window.used >= NEARLY_OUT ? usageColor(window.used) : CLAUDE.ivory).child(`${Math.round(window.used)}%`)))
+        .child(this.meter(window.used, 400, 6))
         .child(div().text_size(11.5).text_color(t.muted).child(until(window.resetsAt, now)))) : [this.empty(t, "Shows after a Claude Code session with the bench status line has run.")]),
       ...(limitsAreOld(limits, now) ? [this.empty(t, "Last seen more than 6 hours ago.")] : []),
       label("New tokens on this computer, without cache reads"),
@@ -134,7 +135,8 @@ export default class BenchBar extends View {
     if (!this.detail) return this.bar(t, data);
     const lines = !data ? [this.empty(t, "Loading")] : { worktrees: () => this.worktreeLines(t, data), prs: () => this.prLines(t, data), usage: () => this.usageLines(t, data) }[this.detail]();
     return v_flex().size_full().p(8).text_color(t.foreground)
-      .child(h_flex().h(34).px(10).flex_none().items_center().text_size(14).font_semibold().child(DETAILS[this.detail]))
+      .child(h_flex().h(34).px(10).flex_none().items_center().gap(8).text_size(14).font_semibold()
+        .when(this.detail === "usage", (el) => el.child(claudeMark(16))).child(DETAILS[this.detail]))
       .child(v_flex().id("bar-details").flex_1().min_h(0).overflow_y_scrollbar().children(lines));
   }
 }
