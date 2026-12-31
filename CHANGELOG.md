@@ -11,6 +11,15 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.6.1] - 2026-12-31
+
+> Resume no longer reopens idle sessions whose pane you closed.
+
+### Fixed
+
+- **`bench-fleet sessions` and `resume --all`.** An idle session comes back only when it was paused, when its terminal is still open, or when the machine restarted since. A session cut off mid-turn always comes back.
+- **The `paused` mark** clears once the session runs again.
+
 ## [2.6.0] - 2026-12-31
 
 > Run many sessions as one team: a scrum master, epic leads and workers, lanes that let low-risk work go to production alone, a safety hook for sessions without prompts, and cloud placement.

@@ -212,8 +212,21 @@ const other = '22222222-2222-4222-8222-222222222222';
 step('only sessions that are not running come back, cut-off ones first', () => {
   const at = '2026-01-02T00:00:00Z';
   const rows = resumable([{ sessionId: 'x', cwd: '/r', state: 'idle', at }, { sessionId: 'y', cwd: '/r', state: 'working', at }, { sessionId: 'z', cwd: '/r', state: 'working', at }, { sessionId: 'old', cwd: '/r', state: 'working', at: '2025-01-01T00:00:00Z' }],
-    new Set(['z']), Date.parse('2026-01-03'));
+    new Set(['z']), { now: Date.parse('2026-01-03') });
   assert.deepEqual(rows.map((r) => [r.sessionId, r.state]), [['y', 'interrupted'], ['x', 'idle']]);
+});
+step('an idle session whose pane was closed stays closed; paused, cut-off, open-pane and pre-restart ones come back', () => {
+  const at = '2026-01-02T12:00:00Z';
+  const base = { cwd: '/r', state: 'idle', at, terminal: 'gone' };
+  const rows = resumable([
+    { ...base, sessionId: 'closed' }, { ...base, sessionId: 'paused', paused: true }, { ...base, sessionId: 'cut-off', state: 'working' },
+    { ...base, sessionId: 'open-pane', terminal: 't1' }, { ...base, sessionId: 'pre-restart', at: '2026-01-01T12:00:00Z' },
+  ], new Set(), { now: Date.parse('2026-01-03'), addresses: new Set(['t1']), bootedAt: Date.parse('2026-01-02T00:00:00Z') });
+  assert.deepEqual(rows.map((r) => r.sessionId).sort(), ['cut-off', 'open-pane', 'paused', 'pre-restart']);
+});
+step('a resumed session is no longer marked as paused', () => {
+  const record = nextRecord({ hook_event_name: 'SessionStart', session_id: id, cwd: '/r' }, { state: 'idle', paused: true, labels: { a: 'b' } }, 't1');
+  assert.deepEqual([record.paused, record.labels], [undefined, { a: 'b' }]);
 });
 step('only a cut-off session is told to continue', () => {
   assert.equal(resumeArgv({ sessionId: id, state: 'idle' }).length, 3);

@@ -17,8 +17,9 @@ export function nextRecord(payload, previous, terminal, now = new Date().toISOSt
   const compacted = payload.hook_event_name === 'SessionStart' && payload.source === 'compact';
   const state = compacted ? previous?.state ?? 'idle' : STATE[payload.hook_event_name];
   if (!state) return previous;
+  const { paused: _paused, ...kept } = previous ?? {};
   return {
-    ...previous, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
+    ...kept, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
     name: payload.session_title ?? previous?.name ?? null, state, at: now,
   };
 }
