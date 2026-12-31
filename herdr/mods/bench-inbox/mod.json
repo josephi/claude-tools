@@ -1,8 +1,0 @@
-{
-  "place": "none",
-  "title": "Needs you",
-  "palette": [
-    { "title": "Bench: go to the first thing that needs me", "command": "bench-inbox.next", "words": "inbox question pull request jump" },
-    { "title": "Bench: refresh Needs you", "command": "bench-inbox.refresh", "words": "inbox reload" }
-  ]
-}
