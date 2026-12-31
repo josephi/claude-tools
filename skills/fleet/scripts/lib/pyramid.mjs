@@ -51,6 +51,16 @@ export function localNodes(sessions, terms) {
   });
 }
 
+// Until its folder is trusted, a session is not in `claude agents`, but its terminal already carries the labels.
+export function startingNodes(terms, nodes) {
+  const known = new Set(nodes.map((n) => n.address));
+  return terms.filter((t) => t.labels?.['bench.role'] && !known.has(t.address) && [t.foreground?.name, t.foreground?.argv?.[0], t.argv?.[0]].includes('claude')).map((t) => ({
+    name: t.name ?? t.address, sessionId: null, address: t.address, place: 'local', role: t.labels['bench.role'], epic: t.labels['bench.epic'] ?? null,
+    issue: t.labels['bench.issue'] ?? null, lane: t.labels['bench.lane'] ?? null, status: 'blocked', waitingFor: 'starting, or waiting for you to trust the folder', summary: null,
+    since: t.created_ms ? new Date(t.created_ms).toISOString() : null, cwd: t.cwd, space: t.labels['herdr.space'] ?? null, url: null,
+  }));
+}
+
 export const cloudNodes = (sessions = cloudSessions()) => sessions.map((s) => ({
   name: s.name, sessionId: s.id, address: null, place: 'cloud', role: s.role ?? 'task', epic: s.epic ?? null, issue: s.issue ?? null,
   lane: s.lane ?? null, status: 'cloud', waitingFor: null, since: s.at, cwd: null, space: null, repo: s.repo, url: s.url, branch: s.branch ?? null,
@@ -103,7 +113,8 @@ export async function snapshot({ maxAgeMs, withPrs = true, strict = false } = {}
     return [];
   });
   const [sessions, terms] = await Promise.all([readable, terminals()]);
-  const nodes = [...localNodes(sessions, terms), ...cloudNodes()].map(locate);
+  const local = localNodes(sessions, terms);
+  const nodes = [...local, ...startingNodes(terms, local), ...cloudNodes()].map(locate);
   const repos = new Set([...nodes.map((n) => n.repo).filter(Boolean), ...Object.keys(readPolicy().repos ?? {})]);
   const prs = withPrs
     ? (await Promise.all([...repos].map((repo) => openPrs(repo, { maxAgeMs }).catch((error) => {

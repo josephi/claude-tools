@@ -47,8 +47,8 @@ export function openFindings(events = readEvents('findings')) {
   return [...open.values()];
 }
 
-export function latestLane(task, events = readEvents('lanes')) {
-  return events.findLast((e) => e.type === 'lane' && e.task === task) ?? null;
+export function ownerLane(task, events = readEvents('lanes')) {
+  return events.findLast((e) => e.type === 'lane' && e.task === task && e.source === 'owner')?.lane ?? null;
 }
 
 export function reviewIsClean(pr, sha, events = readEvents('lanes')) {

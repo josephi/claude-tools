@@ -21,7 +21,7 @@ import { linkedWorktrees } from './lib/worktrees.mjs';
 import { schedule } from './lib/schedule.mjs';
 import { listResumable, oneAtATime, pause, resume } from './lib/resume.mjs';
 import { repoOf, snapshot } from './lib/pyramid.mjs';
-import { appendEvent, cloudSessions, latestLane, newId, openFindings, readEvents, readPolicy, repoPolicy, reviewIsClean } from './lib/store.mjs';
+import { appendEvent, cloudSessions, newId, openFindings, ownerLane, readEvents, readPolicy, repoPolicy, reviewIsClean } from './lib/store.mjs';
 
 const run = promisify(execFile);
 const DAY = 24 * 3_600_000;
@@ -111,6 +111,11 @@ async function ensureWorktree(root, task, ticket) {
 
 const repoName = (repo) => repo.split('/')[1];
 
+async function asksForTrust(address) {
+  await sleep(2500);
+  return /trust this (folder|repository)/i.test(await hc(['read', address, '--lines', '0']).catch(() => ''));
+}
+
 async function openTab({ name, cwd, role, epic, issue, lane, space, brief, tabName }) {
   const isNewSpace = !space;
   const spaceId = space ?? newSpaceId();
@@ -122,7 +127,7 @@ async function openTab({ name, cwd, role, epic, issue, lane, space, brief, tabNa
   });
   if (isNewSpace) await nameSoon('space.rename', { id: spaceId, name: tabName });
   await nameSoon('tab.rename', { id: tabId, name: tabName });
-  return { address, space: spaceId, name };
+  return { address, space: spaceId, name, ...(await asksForTrust(address) ? { waiting: `open ${name} in herdr and answer the trust question; this happens once per folder` } : {}) };
 }
 
 const commands = {
@@ -193,7 +198,7 @@ const commands = {
     const epic = flags.epic ? parseTask(flags.epic, task.repo).id : null;
     const facts = await taskFacts(task);
     const root = checkoutOf(task.repo);
-    const lane = laneAtStart({ ...facts, ownerLane: oneOf(flags.lane, ['ship', 'review'], '--lane') });
+    const lane = laneAtStart({ ...facts, ownerLane: oneOf(flags.lane, ['ship', 'review'], '--lane') ?? ownerLaneOf(task.id) });
     const onBase = currentBranch(root) === (baseBranch(root) ?? 'main');
     const choice = choosePlace({
       ownerPlace: oneOf(flags.place, ['local', 'cloud'], '--place'), title: facts.title, labels: facts.labels,
@@ -353,25 +358,24 @@ function localCheckouts() {
 const spaceOf = (nodes, repo) => nodes.find((n) => n.repo === repo && n.space && n.role !== 'scrum' && !n.epic)?.space ?? null;
 
 const ownerLaneOf = (...ids) => {
-  const lanes = ids.map((id) => latestLane(id)).filter((l) => l?.source === 'owner');
-  if (lanes.some((l) => l.lane === 'review')) return 'review';
-  return lanes[0]?.lane ?? null;
+  const lanes = ids.map((id) => ownerLane(id)).filter(Boolean);
+  return lanes.includes('review') ? 'review' : lanes[0] ?? null;
 };
 
-async function ticketReasons(repo, number, facts, ownerLane) {
+async function ticketReasons(repo, number, facts, chosen) {
   if (!number) return [];
   const ticket = await readIssue({ repo, number }).catch(() => ({ title: '', labels: [] }));
-  const lane = laneAtStart({ ...ticket, ownerLane, ownRepo: facts.ownRepo, policy: repoPolicy(repo) });
+  const lane = laneAtStart({ ...ticket, ownerLane: chosen, ownRepo: facts.ownRepo, policy: repoPolicy(repo) });
   return lane.lane === 'review' ? lane.reasons : [];
 }
 
 export async function mergeLane(task) {
   const facts = await mergeFacts(task);
   const number = facts.branch.match(/(?:^|[/_-])(\d+)_/)?.[1];
-  const ownerLane = ownerLaneOf(task.id, ...(number ? [`${task.repo}#${number}`] : []));
+  const chosen = ownerLaneOf(task.id, ...(number ? [`${task.repo}#${number}`] : []));
   const lane = laneAtMerge({
-    ...facts, ownerLane, policy: repoPolicy(task.repo), reviewClean: reviewIsClean(task.id, facts.sha),
-    ticketReasons: await ticketReasons(task.repo, number, facts, ownerLane),
+    ...facts, ownerLane: chosen, policy: repoPolicy(task.repo), reviewClean: reviewIsClean(task.id, facts.sha),
+    ticketReasons: await ticketReasons(task.repo, number, facts, chosen),
   });
   return { ...lane, sha: facts.sha, base: facts.base };
 }
@@ -425,7 +429,7 @@ export function barText({ worktrees, prs, usage, failed }) {
   const ready = prs.filter((pr) => !pr.isDraft && pr.checks !== 'fail' && pr.reviewDecision !== 'CHANGES_REQUESTED').length;
   return [
     `${worktrees.length} worktrees open`,
-    `${prs.length} PRs to merge (${ready} ready, ${prs.length - ready} draft)`,
+    `${prs.length} PRs to merge (${ready} ready, ${prs.length - ready} not ready)`,
     `Claude: 5 hours ${percent(usage.limits?.five_hour)}, week ${percent(usage.limits?.seven_day)}`,
     ...usage.models.map((m) => `  ${m.model}: ${m.week.toLocaleString('en')} tokens this week on this computer`),
     ...(failed.length ? [`could not read PRs of: ${failed.join(', ')}`] : []),

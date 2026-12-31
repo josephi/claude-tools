@@ -114,7 +114,7 @@ function gitCommand(args, cwd) {
 
 function branchesAt(dir, ctx) {
   const moved = ctx.switched?.dir === dir ? ctx.switched : null;
-  return moved?.certain ? [moved.branch] : [moved?.branch, ctx.branchOf(dir)];
+  return moved?.certain ? [moved.branch] : [moved?.branch, moved?.before, ctx.branchOf(dir)];
 }
 
 function gitRule(args, ctx) {
@@ -264,7 +264,8 @@ export function assess(command, ctx) {
     found.push(...commandRules(simple, { ...context, cwd, switched, previous, fetches }).filter(Boolean).map((v) => ({ cwd, ...v })));
     if (name === 'cd' && args[0]) cwd = resolve(cwd || '/', expandHome(args[0]));
     if (name === 'cd' && !args[0]) cwd = HOME;
-    switched = switchOf(name, args, cwd) ?? switched;
+    const next = switchOf(name, args, cwd);
+    if (next) switched = { ...next, before: switched?.dir === next.dir ? switched.branch : null };
     previous = [name, ...args];
   }
   if (context.depth < 4) {

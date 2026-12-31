@@ -13,7 +13,7 @@ process.env.BENCH_FLEET_DIR = join(box, 'fleet');
 const { laneAtMerge, laneAtStart, MAX_CHANGED_LINES } = await import('./lib/lane.mjs');
 const { choosePlace } = await import('./lib/place.mjs');
 const { attentionItems, prNeed } = await import('./lib/rank.mjs');
-const { buildPyramid, localNodes, matchPr } = await import('./lib/pyramid.mjs');
+const { buildPyramid, localNodes, matchPr, startingNodes } = await import('./lib/pyramid.mjs');
 const { parseTask, rollupOf } = await import('./lib/github.mjs');
 const { freeBrief, taskBrief } = await import('./lib/brief.mjs');
 const { digestText } = await import('./lib/digest.mjs');
@@ -120,6 +120,13 @@ step('labels give a session its role, and a session with no terminal still shows
   const nodes = localNodes([session({ pid: 5 }), session({ pid: 6, sessionId: 'b', status: 'waiting', waitingFor: 'permission prompt' })],
     [{ address: 't9', pid: 5, labels: { 'bench.role': 'epic', 'bench.epic': 'o/r#1' }, status: { state: 'working' } }]);
   assert.deepEqual(nodes.map((n) => [n.address, n.role, n.status]), [['t9', 'epic', 'working'], [null, null, 'blocked']]);
+});
+step('a session still waiting for trust is counted, a shell or a known session is not', () => {
+  const labels = { 'bench.role': 'epic', 'bench.epic': 'o/r#1' };
+  const found = startingNodes([
+    { address: 't1', argv: ['claude'], labels }, { address: 't2', argv: ['claude'], labels }, { address: 't3', argv: ['/bin/bash'], foreground: null, labels }, { address: 't4', argv: ['claude'], labels: {} },
+  ], [{ address: 't2' }]);
+  assert.deepEqual(found.map((n) => [n.address, n.status, n.epic]), [['t1', 'blocked', 'o/r#1']]);
 });
 step('workers sit under their epic, even before it has a lead', () => {
   const tree = buildPyramid([node({ role: 'scrum' }), node({ epic: 'o/r#1' }), node({ role: 'epic', epic: 'o/r#1', name: 'lead' }), node({ epic: 'o/r#2' }), node({ role: null })]);
@@ -303,6 +310,12 @@ step('a finding stays open until it is closed, and a torn line is skipped', () =
   appendFileSync(join(store.fleetDir(), 'findings.jsonl'), '{"type":"fin\n');
   store.appendEvent('findings', { type: 'closed', id: 'a' });
   assert.deepEqual(store.openFindings().map((f) => f.id), ['b']);
+});
+step('the owner\'s choice outlives later computed lanes', () => {
+  store.appendEvent('lanes', { type: 'lane', task: 'o/r#8', lane: 'review', source: 'owner' });
+  store.appendEvent('lanes', { type: 'lane', task: 'o/r#8', lane: 'ship', source: 'computed' });
+  assert.equal(store.ownerLane('o/r#8'), 'review');
+  assert.equal(store.ownerLane('o/r#9'), null);
 });
 step('a review counts for its own commit only', () => {
   store.appendEvent('lanes', { type: 'review', pr: 'o/r#1', sha: 'one', clean: true });
