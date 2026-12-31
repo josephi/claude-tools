@@ -9,12 +9,12 @@ import { pathToFileURL } from 'node:url';
 import { baseBranch, currentBranch, git, mainCheckout, unpushedCount } from '../../../hooks/lib/task-context.mjs';
 import { toKebab } from '../../../hooks/lib/issue-ref.mjs';
 import { attentionItems } from './lib/rank.mjs';
-import { epicBrief, hqBrief, taskBrief } from './lib/brief.mjs';
+import { epicBrief, freeBrief, hqBrief, taskBrief } from './lib/brief.mjs';
 import { choosePlace } from './lib/place.mjs';
 import { digestText } from './lib/digest.mjs';
 import { ghJson, issue as readIssue, login, mergeFacts, parseTask } from './lib/github.mjs';
 import { laneAtMerge, laneAtStart } from './lib/lane.mjs';
-import { app, label, newSpaceId, newTabId, send, start } from './lib/herdr.mjs';
+import { label, nameSoon, newSpaceId, newTabId, send, start } from './lib/herdr.mjs';
 import { schedule } from './lib/schedule.mjs';
 import { listResumable, pause, resume } from './lib/resume.mjs';
 import { repoOf, snapshot } from './lib/pyramid.mjs';
@@ -36,6 +36,7 @@ Start
   hq                         open the scrum master
   epic <ticket>              open a space for an epic, with its lead
   task <ticket>              start a worker (--epic, --lane ship|review, --place local|cloud, --dry-run)
+  start <what to do>         start a worker with no ticket (--repo owner/repo, --name, --epic, --lane)
 Talk
   tell <name|address> <text> message a session
   report <text>              message this session's lead
@@ -48,14 +49,14 @@ Decide
 Recover
   sessions                   sessions that stopped
   resume [id...|--all]       reopen them; those cut off mid-work continue
-  pause --yes                stop every herdr session so they can be resumed
+  pause [name...] --yes      stop herdr sessions so they can be resumed (default: every one)
 
 Add --json for machine output. A ticket is owner/repo#12, a URL, or 12 inside its repo.`;
 
 const OPTIONS = {
   json: { type: 'boolean' }, all: { type: 'boolean' }, yes: { type: 'boolean' }, deliver: { type: 'boolean' }, 'dry-run': { type: 'boolean' },
   epic: { type: 'string' }, lane: { type: 'string' }, place: { type: 'string' }, set: { type: 'string' },
-  kind: { type: 'string' }, detail: { type: 'string' }, issue: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+  kind: { type: 'string' }, detail: { type: 'string' }, issue: { type: 'string' }, repo: { type: 'string' }, name: { type: 'string' }, help: { type: 'boolean', short: 'h' },
 };
 
 const oneOf = (value, allowed, what) => {
@@ -114,8 +115,8 @@ async function openTab({ name, cwd, role, epic, issue, lane, space, brief, tabNa
     labels: { 'herdr.space': spaceId, 'herdr.tab': tabId, 'bench.role': role, 'bench.epic': epic, 'bench.issue': issue, 'bench.lane': lane },
     argv: ['claude', '--name', name, '--remote-control', name, brief],
   });
-  if (isNewSpace) await app('space.rename', { id: spaceId, name: tabName });
-  await app('tab.rename', { id: tabId, name: tabName });
+  if (isNewSpace) await nameSoon('space.rename', { id: spaceId, name: tabName });
+  await nameSoon('tab.rename', { id: tabId, name: tabName });
   return { address, space: spaceId, name };
 }
 
@@ -199,6 +200,22 @@ const commands = {
     if (choice.place === 'cloud') return { ...plan, ...(await startCloud({ root, name, brief, task, epic, lane })) };
     const cwd = await ensureWorktree(root, task, facts);
     return { ...plan, cwd, ...(await openTab({ name, cwd, role: 'task', epic, issue: task.id, lane: lane.lane, space: home?.space, brief, tabName: `#${task.number} ${toKebab(facts.title).slice(0, 20)}` })) };
+  },
+
+  async start(words, flags) {
+    const text = words.join(' ').trim();
+    if (!text) throw new Error('usage: bench-fleet start "<what to do>" [--repo owner/repo] [--name <name>]');
+    const repo = flags.repo ?? here();
+    if (!repo) throw new Error('name the repo with --repo owner/repo');
+    const cwd = checkoutOf(repo);
+    const epic = flags.epic ? parseTask(flags.epic, repo).id : null;
+    const lane = oneOf(flags.lane, ['ship', 'review'], '--lane') ?? 'review';
+    const goal = toKebab(flags.name ?? text).split('-').slice(0, 5).join('-') || 'work';
+    const snap = await snapshot({ withPrs: false });
+    return openTab({
+      name: `${repoName(repo)}__${goal}`, cwd, role: 'task', epic, lane, space: snap.epics.find((e) => e.id === epic)?.space ?? spaceOf(snap.nodes, repo),
+      brief: freeBrief({ text, lane, epic }), tabName: goal,
+    });
   },
 
   async tell([target, ...words]) {
@@ -285,9 +302,9 @@ const commands = {
     return { resumed };
   },
 
-  async pause(_args, { yes }) {
-    if (!yes) throw new Error('this stops every Claude session in herdr. Run it again with --yes.');
-    return { paused: await pause({ exceptPid: Number(env.CLAUDE_PID) || null }) };
+  async pause(names, { yes }) {
+    if (!yes) throw new Error('this stops Claude sessions in herdr. Run it again with --yes.');
+    return { paused: await pause({ names, exceptPid: Number(env.CLAUDE_PID) || null }) };
   },
 
   async adopt([role, ticket], flags) {
@@ -300,6 +317,8 @@ const commands = {
     return { address, role, issue: task, epic };
   },
 };
+
+const spaceOf = (nodes, repo) => nodes.find((n) => n.repo === repo && n.space && n.role !== 'scrum' && !n.epic)?.space ?? null;
 
 const ownerLaneOf = (...ids) => {
   const lanes = ids.map((id) => latestLane(id)).filter((l) => l?.source === 'owner');

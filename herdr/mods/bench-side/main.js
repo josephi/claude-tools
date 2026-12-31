@@ -4,12 +4,16 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, layout, openOverlay, props, terminals, theme } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { PetOverlay, isPetOverlay } from "./overlays.js";
+import { followSessionNames } from "./names.js";
 import { DEFAULT_SIDEBAR_WIDTH, SIDEBAR, expanded, findNode, toggleSidebar } from "./sidebar.js";
 
 export default class BenchSide extends View {
   init(_props, cx) {
     if (isPetOverlay(props())) this.overlay = new PetOverlay(props(), cx);
-    else this.list = new AgentList(cx, !checking());
+    else {
+      this.list = new AgentList(cx, !checking());
+      followSessionNames(cx);
+    }
   }
 
   title(t) {

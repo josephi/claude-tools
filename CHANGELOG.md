@@ -17,7 +17,7 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 
 ### Added
 
-- **`bench-fleet` and the `fleet` skill.** `status`, `attention` and `digest` read every local and cloud session with its PR. `hq`, `epic` and `task` start sessions with the right brief, worktree and place. `tell` and `report` carry messages, `find` and `triage` collect findings outside the ticket, and `schedule` delivers the digest daily.
+- **`bench-fleet` and the `fleet` skill.** `status`, `attention` and `digest` read every local and cloud session with its PR. `hq`, `epic`, `task` and `start` open sessions with the right brief, worktree and place. `tell` and `report` carry messages, `find` and `triage` collect findings outside the ticket, and `schedule` delivers the digest daily.
 - **Lanes.** `bench-fleet lane` answers `ship` or `review` from the risk of a ticket or a diff. Auth, payments, secrets, migrations, infrastructure, API contracts, dependencies and agent instructions always bring one question to the owner. A check that never ran is not a pass.
 - **`safety` hook.** Blocks what cannot be undone, asks before a merge in the review lane, a direct push to a base branch, a deploy or a publish, and pins ship merges to the checked commit. It holds in `bypassPermissions` mode. Claude Code 2.1.358 drops a hook's question when the same command also touches a protected path, so those become denials.
 - **Recovery.** `bench-fleet sessions`, `resume` and `pause` reopen sessions that a crash, a restart or a pause cut off.

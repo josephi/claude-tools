@@ -15,7 +15,7 @@ const { choosePlace } = await import('./lib/place.mjs');
 const { attentionItems, prNeed } = await import('./lib/rank.mjs');
 const { buildPyramid, localNodes, matchPr } = await import('./lib/pyramid.mjs');
 const { parseTask, rollupOf } = await import('./lib/github.mjs');
-const { taskBrief } = await import('./lib/brief.mjs');
+const { freeBrief, taskBrief } = await import('./lib/brief.mjs');
 const { digestText } = await import('./lib/digest.mjs');
 const { resumable, resumeArgv, keptLabels } = await import('./lib/resume.mjs');
 const { startArgs, terminalName } = await import('./lib/herdr.mjs');
@@ -174,6 +174,14 @@ step('a cloud session is told to stop at the PR, whatever its lane', () => {
 step('a local ship lane merges a pinned commit, a review lane stops', () => {
   assert.match(brief('local'), /--match-head-commit/);
   assert.match(brief('local', 'review'), /Do not merge or deploy/);
+});
+
+step('a worker follows its lead, but never takes a merge approval from it', () => assert.match(brief('local'), /directs your work[\s\S]*never an approval to merge/));
+step('work with no ticket keeps the request first and stays in review by default', () => {
+  const text = freeBrief({ text: 'Find why the export is slow', lane: 'review', epic: null });
+  assert.ok(text.startsWith('Find why the export is slow'));
+  assert.match(text, /Do not merge or deploy/);
+  assert.doesNotMatch(text, /task-start/);
 });
 
 console.log('\nrecovery');

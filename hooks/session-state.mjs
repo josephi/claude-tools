@@ -3,7 +3,10 @@
 // Prints nothing and exits 0 always.
 
 import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { argv, env, exit, stdin } from 'node:process';
+import { configDir } from './lib/task-context.mjs';
 import { readSession, removeSession, writeSession } from '../skills/fleet/scripts/lib/store.mjs';
 import { terminalLabels } from '../skills/fleet/scripts/lib/resume.mjs';
 
@@ -19,6 +22,10 @@ export function nextRecord(payload, previous, terminal, now = new Date().toISOSt
   };
 }
 
+function sessionName(pid) {
+  try { return JSON.parse(readFileSync(join(configDir(), 'sessions', `${Number(pid)}.json`), 'utf8')).name ?? null; } catch { return null; }
+}
+
 export const endedOnPurpose = (payload) => payload.hook_event_name === 'SessionEnd' && LEFT_ON_PURPOSE.has(payload.reason);
 
 async function main() {
@@ -31,7 +38,7 @@ async function main() {
     if (endedOnPurpose(payload)) removeSession(payload.session_id);
     return;
   }
-  const record = nextRecord(payload, readSession(payload.session_id), terminal);
+  const record = nextRecord({ session_title: sessionName(env.CLAUDE_PID) ?? undefined, ...payload }, readSession(payload.session_id), terminal);
   const labels = await terminalLabels(terminal).catch(() => null);
   writeSession(labels ? { ...record, labels } : record);
 }

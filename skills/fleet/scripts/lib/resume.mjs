@@ -44,12 +44,12 @@ export async function resume(session) {
   return { ...session, address };
 }
 
-export async function pause({ exceptPid } = {}) {
+export async function pause({ names = [], exceptPid } = {}) {
   const [sessions, terms] = await Promise.all([localSessions(), terminals()]);
   const paused = [];
   for (const s of sessions) {
     const term = terms.find((t) => t.pid === s.pid || t.foreground?.pid === s.pid);
-    if (!term || s.pid === exceptPid) continue;
+    if (!term || s.pid === exceptPid || (names.length && !names.includes(s.name) && !names.includes(term.address))) continue;
     writeSession({
       sessionId: s.sessionId, name: s.name, cwd: s.cwd, terminal: term.address, labels: keptLabels(term.labels),
       state: s.status === 'idle' ? 'idle' : 'working', at: new Date().toISOString(), paused: true,

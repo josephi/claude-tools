@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const run = promisify(execFile);
 const HC = 'herdr-core';
@@ -41,11 +42,14 @@ export async function start(spec) {
 export const send = (address, text) => hc(['send', address, text]);
 export const label = (address, labels) => hc(['label', address, ...Object.entries(labels).map(([k, v]) => `${k}=${v ?? ''}`)]);
 
-export async function app(command, args) {
-  try {
-    const { stdout } = await run('herdr-app', ['do', command, JSON.stringify(args)], { timeout: 10_000 });
-    return stdout;
-  } catch {
-    return null;
+export async function nameSoon(command, args, tries = 8) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      await run('herdr-app', ['do', command, JSON.stringify(args)], { timeout: 10_000 });
+      return true;
+    } catch {
+      await sleep(300);
+    }
   }
+  return false;
 }

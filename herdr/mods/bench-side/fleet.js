@@ -45,6 +45,6 @@ export function runFleetCommand(command, cx) {
     if (await benchFleet(["resume", "--all"], 120000)) notify({ title: "Bench", body: "Sessions resumed.", level: "success" });
   });
   if (command === "pause-now") cx.spawn(async () => {
-    if (await benchFleet(["pause"], 120000)) run("window.close");
+    if (await benchFleet(["pause", "--yes"], 120000)) run("window.close");
   });
 }
