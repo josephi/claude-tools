@@ -15,6 +15,7 @@ node herdr/install.mjs --switch
 | `bench-neon` | the theme and the layout |
 | `bench-side` | the agents list: a pet per session, and a mark for the scrum master (crown), epic leads (flag) and workers (wrench). Rename a session in Claude Code, on any device, and its tab follows |
 | `bench-inbox` | "Needs you": open questions, waiting PRs, finished sessions, findings and the fleet. A click goes to the session or the PR. The arrow on a PR goes to the session that owns it |
+| `bench-bar` | the bottom bar: open worktrees, PRs waiting to merge, and your Claude limits. A click on each shows the details: go to a worktree, open a PR, or see the limits with their reset times and tokens per model |
 | `bench-review` | the diff of a session: staged, not staged, the whole branch, or a PR. Click a line to comment, then send every comment to that session at once |
 | `bench-gh` | Ctrl-click a GitHub PR or issue link in a terminal to see its state, checks and reviews |
 

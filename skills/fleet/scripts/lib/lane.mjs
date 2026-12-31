@@ -10,13 +10,13 @@ const HARD_RISKS = [
     text: /\b(secrets?|credentials?|api keys?|tokens?)\b/i },
   { id: 'data migration or deletion', path: /((^|\/)(migrations?|alembic)\/|\.sql$|schema\.prisma$)/i,
     text: /\b(migrations?|backfill|drop (table|column)|delete (all|user|data)|purge|data loss)\b/i },
-  { id: 'infrastructure or deploy config', path: /((^|\/)(infra|terraform|deploy|k8s|helm|\.github|\.husky)\/|\.tf(vars)?$|(^|\/)(Dockerfile|docker-compose|cloudbuild|nginx)[^/]*$)/i,
+  { id: 'infrastructure or deploy config', path: /((^|\/)(infra|terraform|deploy|k8s|helm|\.github|\.husky)\/|\.tf(vars)?$|(^|\/)(Dockerfile|docker-compose|cloudbuild|nginx|Procfile|(vercel|netlify|fly|wrangler|render|serverless|app|firebase)\.(json|jsonc|toml|ya?ml)$)[^/]*$)/i,
     text: /\b(infra(structure)?|terraform|kubernetes|ci pipeline|dns|rollout)\b/i },
   { id: 'public API contract', path: /(openapi|swagger|\.proto$|\.graphql$)/i,
     text: /\b(breaking change|public api)\b/i },
   { id: 'dependencies', path: /(^|\/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|go\.(mod|sum)|Cargo\.(toml|lock)|[^/]+\.csproj)$/i,
     text: /\b(upgrade|bump|major version)\b/i },
-  { id: 'agent instructions', path: /((^|\/)\.claude\/|(^|\/)CLAUDE\.md$|(^|\/)AGENTS\.md$|(^|\/)hooks\/)/i,
+  { id: 'agent instructions', path: /((^|\/)\.claude\/|(^|\/)CLAUDE\.md$|(^|\/)AGENTS\.md$|^hooks\/|(^|\/)(rules|skills|agents|commands)\/.*\.md$)/i,
     text: /\bpermission rules\b/i },
 ];
 
@@ -33,16 +33,20 @@ function ownerChoice({ ownerLane, labels }) {
   return ownerLane ?? null;
 }
 
+const splitCamelCase = (path) => path.replace(/([a-z0-9])([A-Z])/g, '$1-$2');
+
 export function hardRisks({ title = '', labels = [], files = [] }) {
   const text = [title, ...labels].join(' ');
   return HARD_RISKS
     .map((risk) => {
-      const file = (files ?? []).find((f) => risk.path.test(f.path) && !(risk.id !== 'agent instructions' && DOC_PATH.test(f.path)));
+      const file = (files ?? []).find((f) => (risk.path.test(f.path) || risk.path.test(splitCamelCase(f.path))) && !(risk.id !== 'agent instructions' && DOC_PATH.test(f.path)));
       if (file) return `${risk.id} (${file.path})`;
       return risk.text.test(text) ? `${risk.id} (title or label)` : null;
     })
     .filter(Boolean);
 }
+
+const NO_REVIEW = 'no clean code-reviewer pass is recorded for this commit';
 
 function proofGaps({ files, checks, reviewDecision, reviewClean, isDraft }) {
   const gaps = [];
@@ -56,7 +60,7 @@ function proofGaps({ files, checks, reviewDecision, reviewClean, isDraft }) {
   if (checks !== 'pass') gaps.push(checks === 'none' ? 'no check has run' : `checks: ${checks ?? 'unknown'}`);
   if (reviewDecision === 'CHANGES_REQUESTED') gaps.push('changes were requested');
   if (reviewDecision === 'REVIEW_REQUIRED') gaps.push('the repo requires an approval');
-  if (!reviewClean) gaps.push('no clean code-reviewer pass is recorded for this commit');
+  if (!reviewClean) gaps.push(NO_REVIEW);
   if (isDraft) gaps.push('the PR is a draft');
   return gaps;
 }
@@ -83,11 +87,13 @@ export function laneAtStart(facts) {
 export function laneAtMerge(facts) {
   const chosen = ownerChoice(facts);
   if (chosen === 'review') return verdict('review', ['the owner chose review'], 'owner');
-  const reasons = hardRisks(facts);
+  const reasons = [...hardRisks(facts), ...(facts.ticketReasons ?? []).map((reason) => `the ticket: ${reason}`)];
   if (chosen === 'ship') {
     if (!facts.files) reasons.push('the changed files could not be read');
     if (facts.checks !== 'pass') reasons.push(`checks: ${facts.checks ?? 'unknown'}`);
     if (facts.isDraft) reasons.push('the PR is a draft');
+    if (facts.reviewDecision === 'CHANGES_REQUESTED') reasons.push('changes were requested');
+    if (!facts.reviewClean) reasons.push(NO_REVIEW);
     return reasons.length ? verdict('review', reasons, 'owner') : verdict('ship', ['the owner chose ship, checks passed, no hard risk'], 'owner');
   }
   reasons.push(...proofGaps(facts));

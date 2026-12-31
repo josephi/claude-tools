@@ -1,20 +1,22 @@
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const SKIP = /`[^`\n]*`|!?\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|https?:\/\/[^\s)>\]]+/g;
 const GITHUB_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:pull|issues)\/(\d+)([.,;:!?]*)$/;
-const REFERENCE = /(?<![\w/#&.-])(?:([\w][\w.-]*\/[\w.-]+))?#(\d{1,6})(?![\w-])/g;
+const REFERENCE = /(?<![\w/#&.-])(?:([\w][\w.-]*\/[\w.-]+)#([1-9]\d{0,6})|#([1-9]\d{0,4}))(?![\w-])/g;
+const LONGEST_LINE = 4000;
 
 export function repoFromRemote(url) {
   return String(url ?? '').trim().match(/github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1] ?? null;
 }
 
 function linkPlain(text, repo) {
-  return text.replace(REFERENCE, (match, named, number) => {
+  return text.replace(REFERENCE, (match, named, namedNumber, number) => {
     const target = named ?? repo;
-    return target ? `[${match}](https://github.com/${target}/issues/${number})` : match;
+    return target ? `[${match}](https://github.com/${target}/issues/${namedNumber ?? number})` : match;
   });
 }
 
 function linkLine(line, repo) {
+  if (line.length > LONGEST_LINE) return line;
   let out = '';
   let at = 0;
   for (const skipped of line.matchAll(SKIP)) {

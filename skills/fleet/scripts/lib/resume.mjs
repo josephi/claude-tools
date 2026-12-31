@@ -1,8 +1,9 @@
 import { kill } from 'node:process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { hc, newSpaceId, newTabId, start, terminals, typeInShell } from './herdr.mjs';
 import { localSessions } from './pyramid.mjs';
-import { readSession, readSessions, removeSession, writeSession } from './store.mjs';
+import { fleetDir, readSession, readSessions, removeSession, writeSession } from './store.mjs';
 import { CONTINUE } from './brief.mjs';
 
 const KEEP_MS = 14 * 24 * 3_600_000;
@@ -26,6 +27,20 @@ export function resumeArgv(session) {
   return ['claude', '--resume', session.sessionId, ...(session.state === 'interrupted' ? [CONTINUE] : [])];
 }
 
+const LOCK_MS = 3 * 60_000;
+
+export async function oneAtATime(work) {
+  const lock = join(fleetDir(), 'resume.lock');
+  mkdirSync(fleetDir(), { recursive: true });
+  try {
+    if (Date.now() - statSync(lock).mtimeMs > LOCK_MS) rmSync(lock, { recursive: true, force: true });
+  } catch { /* no lock is held */ }
+  try { mkdirSync(lock); } catch { throw new Error('another resume is running'); }
+  try { return await work(); } finally { rmSync(lock, { recursive: true, force: true }); }
+}
+
+export const isSamePane = (terminal, record) => Boolean(record.labels?.['herdr.tab']) && terminal.labels?.['herdr.tab'] === record.labels['herdr.tab'];
+
 const isFreeShell = (t) => t && t.state === 'live' && (!t.foreground || SHELL.test(t.foreground.name ?? ''));
 
 export async function resume(session) {
@@ -33,7 +48,7 @@ export async function resume(session) {
   const record = readSession(session.sessionId);
   const argv = resumeArgv(session);
   const old = record?.terminal ? (await terminals()).find((t) => t.address === record.terminal) : null;
-  if (isFreeShell(old) && old.labels?.['herdr.tab'] === record.labels?.['herdr.tab']) {
+  if (isFreeShell(old) && isSamePane(old, record)) {
     await typeInShell(old.address, `cd ${quoted(session.cwd)} && ${argv.map(quoted).join(' ')}`);
     return { ...session, address: old.address };
   }
@@ -65,4 +80,4 @@ export const keptLabels = (labels = {}) => Object.fromEntries(
 );
 
 export const forget = removeSession;
-export const terminalLabels = async (address) => keptLabels(JSON.parse(await hc(['get', address, '--json'])).labels);
+export const terminalLabels = async (address) => keptLabels(JSON.parse(await hc(['get', address, '--json'], { timeout: 1000 })).labels);

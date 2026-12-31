@@ -23,7 +23,7 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 - **Recovery.** `bench-fleet sessions`, `resume` and `pause` reopen sessions that a crash, a restart or a pause cut off.
 - **Links.** PR and issue references in a reply are drawn as links.
 - **Cloud.** Every cloud brief carries the working rules, since plugins installed on a laptop do not load there. `cloud/setup.sh` installs bench in a cloud environment at a pinned commit.
-- **`herdr/`.** A neon layout with a pet per session, a "Needs you" panel of questions and waiting PRs, a diff review with line comments that go to the session, and cards for GitHub links.
+- **`herdr/`.** A neon layout with a pet per session, a "Needs you" panel of questions and waiting PRs, a status bar with worktrees, PRs and Claude usage, a diff review with line comments that go to the session, and cards for GitHub links.
 - **Rules** `autonomy`, `side-findings` and `pr-links`.
 
 ### Changed

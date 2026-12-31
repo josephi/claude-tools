@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Status bar",
+  "palette": [
+    { "title": "Bench: Claude usage", "command": "bench-bar.usage", "words": "limits tokens models status bar" },
+    { "title": "Bench: open worktrees", "command": "bench-bar.worktrees", "words": "branches status bar" },
+    { "title": "Bench: PRs waiting to merge", "command": "bench-bar.prs", "words": "pull requests status bar" }
+  ]
+}

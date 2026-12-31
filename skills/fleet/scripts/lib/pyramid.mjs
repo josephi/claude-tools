@@ -15,12 +15,8 @@ export function repoOf(cwd) {
 }
 
 export async function localSessions() {
-  try {
-    const { stdout } = await run('claude', ['agents', '--json'], { timeout: 15_000 });
-    return JSON.parse(stdout);
-  } catch {
-    return [];
-  }
+  const { stdout } = await run('claude', ['agents', '--json'], { timeout: 15_000 });
+  return JSON.parse(stdout);
 }
 
 function claudeAncestor(pid, sessionPids) {
@@ -100,10 +96,14 @@ export function buildPyramid(nodes) {
 }
 
 export async function snapshot({ maxAgeMs, withPrs = true } = {}) {
-  const [sessions, terms] = await Promise.all([localSessions(), terminals()]);
+  const failed = [];
+  const readable = localSessions().catch((error) => {
+    failed.push({ repo: 'the session list', error: String(error.message).split('\n')[0] });
+    return [];
+  });
+  const [sessions, terms] = await Promise.all([readable, terminals()]);
   const nodes = [...localNodes(sessions, terms), ...cloudNodes()].map(locate);
   const repos = new Set([...nodes.map((n) => n.repo).filter(Boolean), ...Object.keys(readPolicy().repos ?? {})]);
-  const failed = [];
   const prs = withPrs
     ? (await Promise.all([...repos].map((repo) => openPrs(repo, { maxAgeMs }).catch((error) => {
       failed.push({ repo, error: String(error.stderr || error.message).split('\n')[0] });

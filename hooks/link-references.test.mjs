@@ -31,6 +31,12 @@ unchanged('https://github.com/o/r/pull/9/files');
 unchanged('https://github.com/o/r/pull/9#discussion_r1');
 unchanged('<https://github.com/o/r/pull/9>');
 unchanged('PR #57', null);
+unchanged('background #000 and #123456');
+step('a huge line is skipped quickly', () => {
+  const started = Date.now();
+  linkReferences(`#1 ${'['.repeat(200000)}`, 'o/r');
+  assert.ok(Date.now() - started < 200);
+});
 becomes('```\n#1\n```\n#2', `\`\`\`\n#1\n\`\`\`\n[#2](${url('o/r', 2)})`);
 
 console.log('\nlinks - the repo of a remote');

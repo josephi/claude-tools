@@ -13,11 +13,13 @@ import { attentionItems } from './lib/rank.mjs';
 import { epicBrief, freeBrief, hqBrief, taskBrief } from './lib/brief.mjs';
 import { choosePlace } from './lib/place.mjs';
 import { digestText } from './lib/digest.mjs';
-import { ghJson, issue as readIssue, login, mergeFacts, parseTask } from './lib/github.mjs';
+import { ghJson, issue as readIssue, login, mergeFacts, openPrs, parseTask } from './lib/github.mjs';
 import { laneAtMerge, laneAtStart } from './lib/lane.mjs';
 import { hc, label, nameSoon, newSpaceId, newTabId, send, start } from './lib/herdr.mjs';
+import { readLimits, tokensByModel } from './lib/usage.mjs';
+import { linkedWorktrees } from './lib/worktrees.mjs';
 import { schedule } from './lib/schedule.mjs';
-import { listResumable, pause, resume } from './lib/resume.mjs';
+import { listResumable, oneAtATime, pause, resume } from './lib/resume.mjs';
 import { repoOf, snapshot } from './lib/pyramid.mjs';
 import { appendEvent, cloudSessions, latestLane, newId, openFindings, readEvents, readPolicy, repoPolicy, reviewIsClean } from './lib/store.mjs';
 
@@ -31,6 +33,7 @@ const HELP = `bench-fleet: run many Claude Code sessions as one team
 See
   status                     the pyramid: scrum master, epics, workers, PRs
   attention                  what needs the owner, most urgent first
+  bar                        open worktrees, PRs waiting to merge, and Claude usage
   digest                     the daily digest (--deliver: through the scrum master)
   schedule <HH:MM|off>       deliver the digest every day
 Start
@@ -38,6 +41,7 @@ Start
   epic <ticket>              open a space for an epic, with its lead
   task <ticket>              start a worker (--epic, --lane ship|review, --place local|cloud, --dry-run)
   start <what to do>         start a worker with no ticket (--repo owner/repo, --name, --epic, --lane)
+  close <name>               stop tracking a cloud session (done by itself when its ticket closes)
 Talk
   tell <name|address> <text> message a session
   report <text>              message this session's lead
@@ -134,6 +138,16 @@ const commands = {
     return items.length ? items.map((i) => `${String(Math.round(i.score)).padStart(3)}  ${i.title}: ${i.reason}${i.url ? `\n     ${i.url}` : ''}`).join('\n') : 'Nothing needs you.';
   },
 
+  async bar(_args, { json }) {
+    const checkouts = localCheckouts();
+    const trees = (await Promise.all(checkouts.map(({ root, repo }) => linkedWorktrees(root, repo ?? root.split('/').at(-1))))).flat();
+    const repos = new Set([...checkouts.filter(({ repo, root }) => repo && (repoPolicy(repo) || trees.some((t) => t.repo === repo) || git(['rev-list', '--count', '--since=30.days', 'HEAD'], root) > 0)).map(({ repo }) => repo), ...Object.keys(readPolicy().repos ?? {})]);
+    const failed = [];
+    const prs = await ownPrs((await Promise.all([...repos].map((repo) => openPrs(repo).catch(() => { failed.push(repo); return []; })))).flat());
+    const bar = { worktrees: trees, prs, failed, usage: { limits: readLimits(), models: tokensByModel() } };
+    return json ? bar : barText(bar);
+  },
+
   async digest(_args, { json, deliver }) {
     if (deliver) {
       const opened = await commands.hq();
@@ -141,6 +155,7 @@ const commands = {
       if (opened.note) await send(opened.address, 'Daily digest: run `bench-fleet digest`, show it, and propose the one thing to do next.');
       return { delivered: opened.name };
     }
+    await closeFinishedCloud();
     const since = new Date(Date.now() - DAY).toISOString();
     const [snap, findings, me] = await Promise.all([snapshot({ maxAgeMs: 0 }), allFindings(), login()]);
     const merged = await ghJson(['search', 'prs', '--author', me, '--merged-at', `>=${since.slice(0, 10)}`, '--limit', '20', '--json', 'number,title,url,repository'])
@@ -189,6 +204,7 @@ const commands = {
     const plan = { task: task.id, title: facts.title, lane, ...choice, name };
     if (flags['dry-run']) return plan;
 
+    await closeFinishedCloud();
     const snap = await snapshot({ withPrs: false });
     const running = snap.nodes.find((n) => n.issue === task.id && n.role === 'task');
     if (running) return { note: 'a session already works on this ticket', name: running.name, address: running.address, url: running.url };
@@ -217,6 +233,13 @@ const commands = {
       name: `${repoName(repo)}__${goal}`, cwd, role: 'task', epic, lane, space: snap.epics.find((e) => e.id === epic)?.space ?? spaceOf(snap.nodes, repo),
       brief: freeBrief({ text, lane, epic }), tabName: goal,
     });
+  },
+
+  async close([target]) {
+    const session = cloudSessions().find((c) => c.name === target || c.id === target || c.url === target);
+    if (!session) throw new Error(`no cloud session called "${target}"`);
+    appendEvent('cloud', { type: 'closed', id: session.id });
+    return { closed: session.name };
   },
 
   async tell([target, ...words]) {
@@ -296,11 +319,13 @@ const commands = {
   },
 
   async resume(ids, { all }) {
-    const sessions = await listResumable();
-    const chosen = ids.length ? sessions.filter((s) => ids.includes(s.sessionId)) : sessions.filter((s) => all || s.state === 'interrupted');
-    const resumed = [];
-    for (const session of chosen) resumed.push(await resume(session));
-    return { resumed };
+    return oneAtATime(async () => {
+      const sessions = await listResumable();
+      const chosen = ids.length ? sessions.filter((s) => ids.includes(s.sessionId)) : sessions.filter((s) => all || s.state === 'interrupted');
+      const resumed = [];
+      for (const session of chosen) resumed.push(await resume(session));
+      return { resumed };
+    });
   },
 
   async pause(names, { yes }) {
@@ -319,6 +344,12 @@ const commands = {
   },
 };
 
+function localCheckouts() {
+  const folder = env.BENCH_REPOS_DIR?.trim() || join(homedir(), 'repos');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder).map((name) => join(folder, name)).filter((root) => existsSync(join(root, '.git'))).map((root) => ({ root, repo: repoOf(root) }));
+}
+
 const spaceOf = (nodes, repo) => nodes.find((n) => n.repo === repo && n.space && n.role !== 'scrum' && !n.epic)?.space ?? null;
 
 const ownerLaneOf = (...ids) => {
@@ -327,11 +358,22 @@ const ownerLaneOf = (...ids) => {
   return lanes[0]?.lane ?? null;
 };
 
+async function ticketReasons(repo, number, facts, ownerLane) {
+  if (!number) return [];
+  const ticket = await readIssue({ repo, number }).catch(() => ({ title: '', labels: [] }));
+  const lane = laneAtStart({ ...ticket, ownerLane, ownRepo: facts.ownRepo, policy: repoPolicy(repo) });
+  return lane.lane === 'review' ? lane.reasons : [];
+}
+
 export async function mergeLane(task) {
   const facts = await mergeFacts(task);
   const number = facts.branch.match(/(?:^|[/_-])(\d+)_/)?.[1];
   const ownerLane = ownerLaneOf(task.id, ...(number ? [`${task.repo}#${number}`] : []));
-  return { ...laneAtMerge({ ...facts, ownerLane, policy: repoPolicy(task.repo), reviewClean: reviewIsClean(task.id, facts.sha) }), sha: facts.sha, base: facts.base };
+  const lane = laneAtMerge({
+    ...facts, ownerLane, policy: repoPolicy(task.repo), reviewClean: reviewIsClean(task.id, facts.sha),
+    ticketReasons: await ticketReasons(task.repo, number, facts, ownerLane),
+  });
+  return { ...lane, sha: facts.sha, base: facts.base };
 }
 
 async function ownPrs(prs) {
@@ -355,6 +397,13 @@ export function cloudAnswer(screen) {
   return error ? { error: error[1] } : null;
 }
 
+async function closeFinishedCloud() {
+  await Promise.all(cloudSessions().map(async (session) => {
+    const ticket = await readIssue(parseTask(session.issue)).catch(() => null);
+    if (ticket?.state === 'closed') appendEvent('cloud', { type: 'closed', id: session.id });
+  }));
+}
+
 async function startCloud({ root, name, brief, task, epic, lane }) {
   const address = await start({ name: `cloud-${name}`, cwd: root, labels: {}, argv: ['claude', '--cloud', brief, '--name', name], keep: false });
   const deadline = Date.now() + CLOUD_WAIT_MS;
@@ -368,6 +417,18 @@ async function startCloud({ root, name, brief, task, epic, lane }) {
   if (!answer?.url) throw new Error(`the cloud session did not start: ${answer?.error ?? 'no answer in 90 seconds'}`);
   appendEvent('cloud', { type: 'started', id: answer.id, url: answer.url, name, repo: task.repo, issue: task.id, epic, role: 'task', lane: lane.lane });
   return { url: answer.url };
+}
+
+const percent = (window) => (window ? `${Math.round(window.used)}%` : 'unknown');
+
+export function barText({ worktrees, prs, usage }) {
+  const ready = prs.filter((pr) => !pr.isDraft).length;
+  return [
+    `${worktrees.length} worktrees open`,
+    `${prs.length} PRs to merge (${ready} ready, ${prs.length - ready} draft)`,
+    `Claude: 5 hours ${percent(usage.limits?.five_hour)}, week ${percent(usage.limits?.seven_day)}`,
+    ...usage.models.map((m) => `  ${m.model}: ${m.week.toLocaleString('en')} tokens this week on this computer`),
+  ].join('\n');
 }
 
 const STATUS_MARK = { working: '●', blocked: '!', done: '✓', idle: '·', cloud: '☁' };

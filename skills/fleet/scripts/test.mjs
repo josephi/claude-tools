@@ -2,7 +2,7 @@
 // Usage: node skills/fleet/scripts/test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +17,12 @@ const { buildPyramid, localNodes, matchPr } = await import('./lib/pyramid.mjs');
 const { parseTask, rollupOf } = await import('./lib/github.mjs');
 const { freeBrief, taskBrief } = await import('./lib/brief.mjs');
 const { digestText } = await import('./lib/digest.mjs');
-const { resumable, resumeArgv, keptLabels } = await import('./lib/resume.mjs');
+const { isSamePane, keptLabels, oneAtATime, resumable, resumeArgv } = await import('./lib/resume.mjs');
 const { startArgs, terminalName } = await import('./lib/herdr.mjs');
 const { branchFor, cloudAnswer, statusText } = await import('./fleet.mjs');
 const { units } = await import('./lib/schedule.mjs');
+const { countLines, readLimits, saveLimits, tokensByModel } = await import('./lib/usage.mjs');
+const { parseWorktrees } = await import('./lib/worktrees.mjs');
 const store = await import('./lib/store.mjs');
 const { nextRecord, endedOnPurpose } = await import('../../../hooks/session-state.mjs');
 
@@ -47,10 +49,10 @@ for (const [label, change] of [
   ['too many files', { files: Array.from({ length: 16 }, (_, i) => ({ path: `src/${i}.test.js`, additions: 1, deletions: 0 })) }],
   ['someone else\'s repo', { ownRepo: false }], ['a repo the policy keeps in review', { policy: { ship: false } }], ['the review label', { labels: ['lane:review'] }],
 ]) step(`review: ${label}`, () => assert.equal(merge(change).lane, 'review'));
-for (const path of ['src/auth/login.ts', 'src/billing.js', '.env.production', 'db/migrations/3.py', 'infra/main.tf', '.github/workflows/ci.yml', 'Dockerfile', 'package-lock.json', 'openapi.yaml', '.claude/settings.json', 'CLAUDE.md', 'hooks/guard.mjs']) {
+for (const path of ['src/auth/login.ts', 'src/billing.js', '.env.production', 'db/migrations/3.py', 'infra/main.tf', '.github/workflows/ci.yml', 'Dockerfile', 'package-lock.json', 'openapi.yaml', '.claude/settings.json', 'CLAUDE.md', 'hooks/guard.mjs', 'src/authService.ts', 'AuthController.cs', 'src/requireAuth.ts', 'src/paymentService.ts', 'src/stripeWebhook.ts', 'vercel.json', 'fly.toml', 'rules/autonomy.md', 'skills/fleet/SKILL.md', 'agents/code-reviewer.md']) {
   step(`review: ${path}`, () => assert.equal(merge({ files: [...good.files, { path, additions: 1, deletions: 0 }] }).lane, 'review'));
 }
-for (const path of ['src/authors.js', 'src/ui/keyboard.js', 'docs/auth.md', 'src/environment.js']) {
+for (const path of ['src/authors.js', 'src/ui/keyboard.js', 'docs/auth.md', 'src/environment.js', 'src/hooks/useMap.ts', 'src/commands/export.js']) {
   step(`ship: ${path}`, () => assert.equal(merge({ files: [...good.files, { path, additions: 1, deletions: 0 }] }).lane, 'ship'));
 }
 step('docs alone need no test', () => assert.equal(merge({ files: [{ path: 'README.md', additions: 3, deletions: 0 }] }).lane, 'ship'));
@@ -58,6 +60,11 @@ step('a repo that opted in ships', () => assert.equal(merge({ ownRepo: false, po
 step('the ship label alone changes nothing', () => assert.equal(merge({ labels: ['lane:ship'], reviewClean: false }).lane, 'review'));
 step('the owner\'s ship waives size and tests', () => assert.equal(merge({ ownerLane: 'ship', files: [{ path: 'src/a.js', additions: 900, deletions: 0 }] }).lane, 'ship'));
 step('the owner\'s ship does not waive a hard risk', () => assert.equal(merge({ ownerLane: 'ship', files: [{ path: 'db/migrations/1.sql', additions: 1, deletions: 0 }] }).lane, 'review'));
+step('the owner\'s ship does not waive a clean review or requested changes', () => {
+  assert.equal(merge({ ownerLane: 'ship', reviewClean: false }).lane, 'review');
+  assert.equal(merge({ ownerLane: 'ship', reviewDecision: 'CHANGES_REQUESTED' }).lane, 'review');
+});
+step('the ticket\'s risk stays with its PR', () => assert.equal(merge({ ticketReasons: ['labelled size:L'] }).lane, 'review'));
 step('the owner\'s ship does not waive checks', () => assert.equal(merge({ ownerLane: 'ship', checks: 'none' }).lane, 'review'));
 step('the review label beats the owner\'s earlier ship', () => assert.equal(merge({ ownerLane: 'ship', labels: ['lane:review'] }).lane, 'review'));
 
@@ -170,6 +177,7 @@ const brief = (place, lane = 'ship') => taskBrief({ task: { id: 'o/r#1' }, issue
 step('a cloud session is told to stop at the PR, whatever its lane', () => {
   assert.match(brief('cloud'), /Never merge/);
   assert.doesNotMatch(brief('cloud'), /bench-fleet|gh pr merge/);
+  assert.match(brief('cloud'), /security problem never goes in an issue/);
 });
 step('a local ship lane merges a pinned commit, a review lane stops', () => {
   assert.match(brief('local'), /--match-head-commit/);
@@ -210,6 +218,28 @@ step('a turn that starts and never stops is recorded as working', () => {
   assert.deepEqual([record.state, record.cwd], ['working', '/r']);
   assert.equal(nextRecord({ hook_event_name: 'Stop', session_id: id }, record, 't1').state, 'idle');
 });
+step('compaction in the middle of a turn does not hide that it is running', () => {
+  assert.equal(nextRecord({ hook_event_name: 'SessionStart', source: 'compact', session_id: id }, { state: 'working' }, 't1').state, 'working');
+});
+step('a pane with no known tab is never typed into', () => {
+  assert.equal(isSamePane({ labels: {} }, { labels: {} }), false);
+  assert.equal(isSamePane({ labels: { 'herdr.tab': 'a' } }, { labels: { 'herdr.tab': 'b' } }), false);
+  assert.equal(isSamePane({ labels: { 'herdr.tab': 'a' } }, { labels: { 'herdr.tab': 'a' } }), true);
+});
+const [first, second] = await Promise.allSettled([oneAtATime(() => new Promise((done) => setTimeout(() => done('ran'), 50))), oneAtATime(() => 'ran twice')]);
+step('two resumes at once do not open a session twice', () => {
+  assert.equal(first.value, 'ran');
+  assert.match(second.reason.message, /another resume is running/);
+});
+step('when the live sessions cannot be read, nothing is resumed', () => {
+  const bin = join(box, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'claude'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  store.writeSession({ sessionId: id, cwd: box, state: 'working', at: new Date().toISOString() });
+  const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'resume', '--all'], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(r.status, 1);
+  store.removeSession(id);
+});
 step('leaving on purpose forgets a session, being killed does not', () => {
   assert.equal(endedOnPurpose({ hook_event_name: 'SessionEnd', reason: 'prompt_input_exit' }), true);
   assert.equal(endedOnPurpose({ hook_event_name: 'SessionEnd', reason: 'other' }), false);
@@ -227,6 +257,38 @@ step('the digest timer catches up after the laptop was off', () => {
   const { service, timer } = units({ time: '09:00', command: '/home/me/.local/bin/bench-fleet', path: '/a:/b%c' });
   assert.match(timer, /OnCalendar=\*-\*-\* 09:00:00\nPersistent=true/);
   assert.match(service, /PATH=\/a:\/b%%c"/);
+});
+
+console.log('\nstatus bar');
+const NOW = Date.parse('2026-01-08T12:30:00Z');
+const said = (id, output, { at = '2026-01-08T12:00:00Z', model = 'claude-x' } = {}) => `${JSON.stringify({ type: 'assistant', timestamp: at, message: { id, model, usage: { input_tokens: 1, output_tokens: output, cache_read_input_tokens: 100, cache_creation_input_tokens: 10 } } })}\n`;
+step('a reply written in several entries counts once, with its last numbers', () => {
+  const { hours } = countLines(said('a', 5) + said('a', 9) + said('b', 1), { hours: {}, last: null });
+  assert.deepEqual(Object.values(hours)[0]['claude-x'], [2, 10, 200, 20]);
+});
+step('a transcript is read on from where it stopped, half a line included', () => {
+  const root = join(box, 'projects', 'p');
+  mkdirSync(root, { recursive: true });
+  const file = join(root, 's.jsonl');
+  const next = said('b', 7, { at: '2026-01-05T00:00:00Z' });
+  writeFileSync(file, said('a', 5) + next.slice(0, 40));
+  assert.deepEqual(tokensByModel(NOW, join(box, 'projects')).map((m) => [m.week, m.fiveHours]), [[16, 16]]);
+  appendFileSync(file, next.slice(40));
+  assert.deepEqual(tokensByModel(NOW, join(box, 'projects')).map((m) => [m.week, m.fiveHours]), [[34, 16]]);
+  assert.deepEqual(tokensByModel(NOW, join(box, 'projects')).map((m) => m.week), [34]);
+});
+step('limits are kept, and a window that has reset reads zero', () => {
+  assert.equal(readLimits(NOW), null);
+  saveLimits({ five_hour: { used_percentage: 7, resets_at: NOW / 1000 + 60 }, seven_day: { used_percentage: 14, resets_at: NOW / 1000 + 9999 } }, NOW);
+  assert.equal(readLimits(NOW).five_hour.used, 7);
+  assert.equal(readLimits(NOW + 120_000).five_hour.used, 0);
+  assert.equal(readLimits(NOW + 120_000).seven_day.used, 14);
+  saveLimits(undefined, NOW);
+  assert.equal(readLimits(NOW).seven_day.used, 14);
+});
+step('the main checkout and pruned folders are not open worktrees', () => {
+  const list = 'worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/.claude/worktrees/a\nHEAD 2\nbranch refs/heads/feat/1_a\n\nworktree /gone\nHEAD 3\ndetached\nprunable gitdir file points to non-existent location\n\nworktree /r/b\nHEAD 4\ndetached\n';
+  assert.deepEqual(parseWorktrees(list), [{ path: '/r/.claude/worktrees/a', branch: 'feat/1_a' }, { path: '/r/b', branch: null }]);
 });
 
 console.log('\nstore');

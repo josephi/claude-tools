@@ -14,7 +14,8 @@ const STATE = { SessionStart: 'idle', UserPromptSubmit: 'working', Stop: 'idle' 
 const LEFT_ON_PURPOSE = new Set(['prompt_input_exit', 'logout', 'clear', 'resume']);
 
 export function nextRecord(payload, previous, terminal, now = new Date().toISOString()) {
-  const state = STATE[payload.hook_event_name];
+  const compacted = payload.hook_event_name === 'SessionStart' && payload.source === 'compact';
+  const state = compacted ? previous?.state ?? 'idle' : STATE[payload.hook_event_name];
   if (!state) return previous;
   return {
     ...previous, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
@@ -39,8 +40,10 @@ async function main() {
     return;
   }
   const record = nextRecord({ session_title: sessionName(env.CLAUDE_PID) ?? undefined, ...payload }, readSession(payload.session_id), terminal);
+  writeSession(record);
+  if (payload.hook_event_name === 'Stop') return;
   const labels = await terminalLabels(terminal).catch(() => null);
-  writeSession(labels ? { ...record, labels } : record);
+  if (labels) writeSession({ ...record, labels });
 }
 
 if (import.meta.url === pathToFileURL(argv[1] ?? '').href) {

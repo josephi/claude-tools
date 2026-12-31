@@ -4,6 +4,12 @@ import { planRenames } from "./rename-plan.js";
 
 const APPLIED = "bench.names";
 const CHECK_MS = 3000;
+const RETRY_MS = 60000;
+const elsewhere = new Map();
+const isDue = ({ sessionId, name }) => {
+  const tried = elsewhere.get(sessionId);
+  return !tried || tried.name !== name || Date.now() - tried.at > RETRY_MS;
+};
 
 async function sessionNames(folder) {
   const files = (await readdir(folder)).filter((file) => /^\d+\.json$/.test(file));
@@ -21,11 +27,12 @@ async function terminalsByPid() {
 
 async function applyNames(folder) {
   const applied = shared(APPLIED) ?? {};
-  const changed = (await sessionNames(folder)).filter((record) => applied[record.sessionId] !== record.name);
+  const changed = (await sessionNames(folder)).filter((record) => applied[record.sessionId] !== record.name && isDue(record));
   if (!changed.length) return;
   const { actions, seen } = planRenames({
     changed, applied, addressOf: await terminalsByPid(), panes: panes(), tabs: spaces().flatMap((space) => space.tabs),
   });
+  for (const { sessionId, name } of changed) if (!seen[sessionId]) elsewhere.set(sessionId, { name, at: Date.now() });
   for (const { command, args } of actions) run(command, args);
   if (Object.keys(seen).length) setShared(APPLIED, { ...applied, ...seen });
 }
