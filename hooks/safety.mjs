@@ -107,7 +107,7 @@ function ghRule(args) {
   }
   if (group === 'api') {
     const method = flagValue(args, '-X', '--method')?.toUpperCase();
-    if (/pulls\/\d+\/merge\b/.test(line) && method && method !== 'GET') return ask('This merges a PR through the API, without the lane check.');
+    if (/pulls\/\d+\/(merge|ccr\/auto_merge)\b/.test(line) && method && method !== 'GET') return ask('This merges a PR through the API, without the lane check.');
     if (/\/merges\b/.test(line) || /(mergePullRequest|enablePullRequestAutoMerge|mergeBranch)/.test(line)) return ask('This merges through the API, without the lane check.');
     if (method === 'DELETE') return ask('This deletes something on GitHub.');
     if (method && method !== 'GET' && /(rulesets|\/protection|\/dispatches|\/git\/refs)/.test(line)) return ask('This changes branch protection, a branch, or starts a workflow through the API.');

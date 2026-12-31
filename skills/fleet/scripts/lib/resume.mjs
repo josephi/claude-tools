@@ -1,6 +1,6 @@
 import { kill } from 'node:process';
 import { existsSync } from 'node:fs';
-import { hc, newSpaceId, newTabId, send, start, terminals } from './herdr.mjs';
+import { hc, newSpaceId, newTabId, start, terminals, typeInShell } from './herdr.mjs';
 import { localSessions } from './pyramid.mjs';
 import { readSession, readSessions, removeSession, writeSession } from './store.mjs';
 import { CONTINUE } from './brief.mjs';
@@ -34,7 +34,7 @@ export async function resume(session) {
   const argv = resumeArgv(session);
   const old = record?.terminal ? (await terminals()).find((t) => t.address === record.terminal) : null;
   if (isFreeShell(old) && old.labels?.['herdr.tab'] === record.labels?.['herdr.tab']) {
-    await send(old.address, `cd ${quoted(session.cwd)} && ${argv.map(quoted).join(' ')}`);
+    await typeInShell(old.address, `cd ${quoted(session.cwd)} && ${argv.map(quoted).join(' ')}`);
     return { ...session, address: old.address };
   }
   const labels = { ...(record?.labels ?? {}) };

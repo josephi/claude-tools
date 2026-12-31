@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
+import { env } from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const run = promisify(execFile);
 const HC = 'herdr-core';
 
-export async function hc(args) {
-  const { stdout } = await run(HC, args, { timeout: 15_000, maxBuffer: 8 * 1024 * 1024 });
+export async function hc(args, options = {}) {
+  const { stdout } = await run(HC, args, { timeout: 15_000, maxBuffer: 8 * 1024 * 1024, ...options });
   return stdout;
 }
 
@@ -26,9 +27,9 @@ export function terminalName(text) {
   return clean.slice(0, 32).replace(/-+$/, '') || 'session';
 }
 
-export function startArgs({ name, cwd, labels, argv }) {
+export function startArgs({ name, cwd, labels, argv, keep = true }) {
   const flags = Object.entries(labels).filter(([, v]) => v).flatMap(([k, v]) => ['--label', `${k}=${v}`]);
-  return ['run', '--bg', '--json', '--keep', '--no-parent', '--no-notify', '--name', name, '--cwd', cwd, ...flags, '--', ...argv];
+  return ['run', '--bg', '--json', ...(keep ? ['--keep'] : []), '--no-parent', '--no-notify', '--name', name, '--cwd', cwd, ...flags, '--', ...argv];
 }
 
 export async function start(spec) {
@@ -40,6 +41,12 @@ export async function start(spec) {
 }
 
 export const send = (address, text) => hc(['send', address, text]);
+// With a sender, herdr-core wraps the text in an <hc from=...> tag, which a shell would read as a redirect.
+export function typeInShell(address, line) {
+  const { HC_TERMINAL_ID: _id, HC_SCOPE: _scope, ...anonymous } = env;
+  return hc(['send', address, line], { env: anonymous });
+}
+
 export const label = (address, labels) => hc(['label', address, ...Object.entries(labels).map(([k, v]) => `${k}=${v ?? ''}`)]);
 
 export async function nameSoon(command, args, tries = 8) {

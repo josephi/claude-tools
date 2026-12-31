@@ -4,6 +4,7 @@ import { promisify, parseArgs } from 'node:util';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir, cpus, freemem, loadavg } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { argv, cwd as processCwd, env, exit, stdout } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { baseBranch, currentBranch, git, mainCheckout, unpushedCount } from '../../../hooks/lib/task-context.mjs';
@@ -14,7 +15,7 @@ import { choosePlace } from './lib/place.mjs';
 import { digestText } from './lib/digest.mjs';
 import { ghJson, issue as readIssue, login, mergeFacts, parseTask } from './lib/github.mjs';
 import { laneAtMerge, laneAtStart } from './lib/lane.mjs';
-import { label, nameSoon, newSpaceId, newTabId, send, start } from './lib/herdr.mjs';
+import { hc, label, nameSoon, newSpaceId, newTabId, send, start } from './lib/herdr.mjs';
 import { schedule } from './lib/schedule.mjs';
 import { listResumable, pause, resume } from './lib/resume.mjs';
 import { repoOf, snapshot } from './lib/pyramid.mjs';
@@ -344,12 +345,29 @@ async function allFindings() {
   return [...openFindings(), ...remote.flat().map((i) => ({ id: `${i.html_url}`, kind: 'question', title: i.title, detail: i.html_url, repo: null, at: i.created_at }))];
 }
 
+const CLOUD_WAIT_MS = 90_000;
+
+export function cloudAnswer(screen) {
+  const url = screen.match(/https:\/\/claude\.ai\/code\/(session_\w+)/);
+  if (url) return { id: url[1], url: url[0] };
+  if (/trust this folder/i.test(screen)) return { error: 'this repo was never opened in Claude Code here. Run `claude` in it once, answer the trust question, and try again' };
+  const error = screen.match(/^\s*(Error: .+)$/m);
+  return error ? { error: error[1] } : null;
+}
+
 async function startCloud({ root, name, brief, task, epic, lane }) {
-  const { stdout: out, stderr } = await run('claude', ['--cloud', brief, '--name', name], { cwd: root, timeout: 120_000 });
-  const url = `${out}\n${stderr}`.match(/https:\/\/claude\.ai\/code\/(session_\w+)/);
-  if (!url) throw new Error(`the cloud session did not report a link: ${(out || stderr).trim().slice(0, 300)}`);
-  appendEvent('cloud', { type: 'started', id: url[1], url: url[0], name, repo: task.repo, issue: task.id, epic, role: 'task', lane: lane.lane });
-  return { url: url[0] };
+  const address = await start({ name: `cloud-${name}`, cwd: root, labels: {}, argv: ['claude', '--cloud', brief, '--name', name], keep: false });
+  const deadline = Date.now() + CLOUD_WAIT_MS;
+  let answer = null;
+  while (!answer && Date.now() < deadline) {
+    await sleep(1500);
+    answer = cloudAnswer(await hc(['read', address, '--lines', '60']).catch(() => ''));
+  }
+  await hc(['kill', address]).catch(() => null);
+  await hc(['rm', address]).catch(() => null);
+  if (!answer?.url) throw new Error(`the cloud session did not start: ${answer?.error ?? 'no answer in 90 seconds'}`);
+  appendEvent('cloud', { type: 'started', id: answer.id, url: answer.url, name, repo: task.repo, issue: task.id, epic, role: 'task', lane: lane.lane });
+  return { url: answer.url };
 }
 
 const STATUS_MARK = { working: '●', blocked: '!', done: '✓', idle: '·', cloud: '☁' };

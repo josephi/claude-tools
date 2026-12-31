@@ -19,7 +19,7 @@ const { freeBrief, taskBrief } = await import('./lib/brief.mjs');
 const { digestText } = await import('./lib/digest.mjs');
 const { resumable, resumeArgv, keptLabels } = await import('./lib/resume.mjs');
 const { startArgs, terminalName } = await import('./lib/herdr.mjs');
-const { branchFor, statusText } = await import('./fleet.mjs');
+const { branchFor, cloudAnswer, statusText } = await import('./fleet.mjs');
 const { units } = await import('./lib/schedule.mjs');
 const store = await import('./lib/store.mjs');
 const { nextRecord, endedOnPurpose } = await import('../../../hooks/session-state.mjs');
@@ -182,6 +182,13 @@ step('work with no ticket keeps the request first and stays in review by default
   assert.ok(text.startsWith('Find why the export is slow'));
   assert.match(text, /Do not merge or deploy/);
   assert.doesNotMatch(text, /task-start/);
+});
+
+step('the cloud launcher reads a link, a trust question or an error off the screen', () => {
+  assert.equal(cloudAnswer('Created\nView: https://claude.ai/code/session_01Ab?from=cli').id, 'session_01Ab');
+  assert.match(cloudAnswer(' Trust this folder?\n /r').error, /trust question/);
+  assert.equal(cloudAnswer('  Error: not signed in\n').error, 'Error: not signed in');
+  assert.equal(cloudAnswer('Creating...'), null);
 });
 
 console.log('\nrecovery');
