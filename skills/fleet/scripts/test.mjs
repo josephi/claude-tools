@@ -215,18 +215,19 @@ step('only sessions that are not running come back, cut-off ones first', () => {
     new Set(['z']), { now: Date.parse('2026-01-03') });
   assert.deepEqual(rows.map((r) => [r.sessionId, r.state]), [['y', 'interrupted'], ['x', 'idle']]);
 });
-step('an idle session whose pane was closed stays closed; paused, cut-off, open-pane and pre-restart ones come back', () => {
+step('an idle session whose pane was closed stays closed; every other stopped session comes back', () => {
   const at = '2026-01-02T12:00:00Z';
-  const base = { cwd: '/r', state: 'idle', at, terminal: 'gone' };
+  const base = { cwd: '/r', state: 'idle', at, terminal: 'shut' };
   const rows = resumable([
     { ...base, sessionId: 'closed' }, { ...base, sessionId: 'paused', paused: true }, { ...base, sessionId: 'cut-off', state: 'working' },
-    { ...base, sessionId: 'open-pane', terminal: 't1' }, { ...base, sessionId: 'pre-restart', at: '2026-01-01T12:00:00Z' },
-  ], new Set(), { now: Date.parse('2026-01-03'), addresses: new Set(['t1']), bootedAt: Date.parse('2026-01-02T00:00:00Z') });
-  assert.deepEqual(rows.map((r) => r.sessionId).sort(), ['cut-off', 'open-pane', 'paused', 'pre-restart']);
+    { ...base, sessionId: 'open-pane', terminal: 't1' }, { ...base, sessionId: 'lost-pane', terminal: 'unknown' }, { ...base, sessionId: 'pre-restart', at: '2026-01-01T12:00:00Z' },
+  ], new Set(), { now: Date.parse('2026-01-03'), closed: new Set(['shut']), bootedAt: Date.parse('2026-01-02T00:00:00Z') });
+  assert.deepEqual(rows.map((r) => r.sessionId).sort(), ['cut-off', 'lost-pane', 'open-pane', 'paused', 'pre-restart']);
 });
 step('a resumed session is no longer marked as paused', () => {
   const record = nextRecord({ hook_event_name: 'SessionStart', session_id: id, cwd: '/r' }, { state: 'idle', paused: true, labels: { a: 'b' } }, 't1');
   assert.deepEqual([record.paused, record.labels], [undefined, { a: 'b' }]);
+  assert.equal(nextRecord({ hook_event_name: 'Stop', session_id: id }, { state: 'working', paused: true }, 't1').paused, true);
 });
 step('only a cut-off session is told to continue', () => {
   assert.equal(resumeArgv({ sessionId: id, state: 'idle' }).length, 3);
@@ -261,6 +262,24 @@ step('when the live sessions cannot be read, nothing is resumed', () => {
   const hq = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'hq'], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
   assert.match(hq.stderr, /nothing was started/);
   store.removeSession(id);
+});
+step('the sessions command hides a closed pane, and hides nothing when herdr cannot answer', () => {
+  const bin = join(box, 'bin-herdr');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "[]"\n', { mode: 0o755 });
+  const listed = (core) => {
+    writeFileSync(join(bin, 'herdr-core'), `#!/bin/sh\n${core}\n`, { mode: 0o755 });
+    const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'sessions', '--json'], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    return JSON.parse(r.stdout).sessions.map((s) => s.sessionId).sort();
+  };
+  const at = new Date().toISOString();
+  store.writeSession({ sessionId: id, cwd: box, state: 'idle', at, terminal: 't1' });
+  store.writeSession({ sessionId: other, cwd: box, state: 'idle', at, terminal: 't2' });
+  const terminals = [{ address: 't1', state: 'finished', reason: 'killed' }, { address: 't2', state: 'finished', reason: 'exited' }];
+  assert.deepEqual(listed(`echo '${JSON.stringify({ terminals })}'`), [other]);
+  assert.deepEqual(listed('exit 1'), [id, other]);
+  store.removeSession(id);
+  store.removeSession(other);
 });
 step('leaving on purpose forgets a session, being killed does not', () => {
   assert.equal(endedOnPurpose({ hook_event_name: 'SessionEnd', reason: 'prompt_input_exit' }), true);

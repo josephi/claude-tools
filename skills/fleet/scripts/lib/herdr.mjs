@@ -19,6 +19,13 @@ export async function terminals() {
   return details.filter(Boolean);
 }
 
+export async function closedAddresses() {
+  try {
+    const { terminals: all } = JSON.parse(await hc(['ls', '--all', '--json']));
+    return new Set(all.filter((t) => t.state === 'finished' && t.reason === 'killed').map((t) => t.address));
+  } catch { return new Set(); }
+}
+
 export const newSpaceId = () => `sp${randomBytes(16).toString('hex')}`;
 export const newTabId = () => `tb${randomBytes(16).toString('hex')}`;
 

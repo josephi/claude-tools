@@ -79,4 +79,4 @@ A cloud session does not have the laptop's plugins, hooks or memory. Its brief c
 Closing the herdr window does not stop sessions. After a crash, a restart or `bench-fleet pause --yes`:
 
 - `bench-fleet sessions` lists what stopped.
-- `bench-fleet resume` reopens the ones that were cut off mid-work and tells them to continue. `--all` also reopens the idle ones.
+- `bench-fleet resume` reopens the ones that were cut off mid-work and tells them to continue. `--all` also reopens the idle ones, except those whose pane the owner closed.

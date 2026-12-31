@@ -17,8 +17,8 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 
 ### Fixed
 
-- **`bench-fleet sessions` and `resume --all`.** An idle session comes back only when it was paused, when its terminal is still open, or when the machine restarted since. A session cut off mid-turn always comes back.
-- **The `paused` mark** clears once the session runs again.
+- **`bench-fleet sessions` and `resume --all`.** An idle session stays closed only when herdr reports that its pane was closed. Paused, cut-off and lost sessions, and those from before a restart, still come back.
+- **The `paused` mark** clears once the session runs again, and a hook that finishes late no longer erases it.
 
 ## [2.6.0] - 2026-12-31
 
