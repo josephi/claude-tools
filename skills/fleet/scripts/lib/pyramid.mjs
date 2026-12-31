@@ -114,7 +114,7 @@ export async function snapshot({ maxAgeMs, withPrs = true, strict = false } = {}
   });
   const [sessions, terms] = await Promise.all([readable, terminals()]);
   const local = localNodes(sessions, terms);
-  const nodes = [...local, ...startingNodes(terms, local), ...cloudNodes()].map(locate);
+  const nodes = [...local, ...(failed.length ? [] : startingNodes(terms, local)), ...cloudNodes()].map(locate);
   const repos = new Set([...nodes.map((n) => n.repo).filter(Boolean), ...Object.keys(readPolicy().repos ?? {})]);
   const prs = withPrs
     ? (await Promise.all([...repos].map((repo) => openPrs(repo, { maxAgeMs }).catch((error) => {
