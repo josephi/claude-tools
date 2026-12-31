@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "GitHub links",
+  "link_handlers": [{ "kind": "url", "pattern": "^https://github\\.com/[^/]+/[^/]+/(pull|issues)/\\d+/?$" }]
+}

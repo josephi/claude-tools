@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Bench agents",
+  "palette": [
+    { "title": "Bench: review the changes of this session", "command": "bench-side.review", "words": "diff git comment staged commit" },
+    { "title": "Bench: resume stopped sessions", "command": "bench-side.resume", "words": "claude restore reopen" },
+    { "title": "Bench: pause every session and close", "command": "bench-side.pause", "words": "quit stop exit" },
+    { "title": "Bench: show or hide Needs you", "command": "layout.toggle", "args": { "id": "inbox" }, "words": "inbox questions pull requests" },
+    { "title": "Bench: pet collection", "command": "bench-side.collection", "words": "pets bestiary shiny" }
+  ]
+}

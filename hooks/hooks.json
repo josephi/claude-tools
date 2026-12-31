@@ -1,5 +1,5 @@
 {
-  "$comment": "Every hook sets an explicit timeout. All of them fail open \u2014 exit 0 with no output on any internal error \u2014 because a hard failure would make the repo unwritable (guard) or cost the user their prompt (route, since exit 2 on UserPromptSubmit erases it).",
+  "$comment": "Every hook sets an explicit timeout. All of them fail open — exit 0 with no output on any internal error — because a hard failure would make the repo unwritable (guard) or cost the user their prompt (route, since exit 2 on UserPromptSubmit erases it).",
   "hooks": {
     "SessionStart": [
       {
@@ -25,6 +25,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/session-state.mjs",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -37,6 +46,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/safety.mjs",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -45,6 +64,15 @@
           {
             "type": "command",
             "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/route.mjs",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/session-state.mjs",
             "timeout": 10
           }
         ]
@@ -81,7 +109,30 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/session-state.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/session-state.mjs",
+            "timeout": 10
+          }
+        ]
       }
     ]
-  }
+  },
+  "modules": [
+    "./links.ts"
+  ]
 }

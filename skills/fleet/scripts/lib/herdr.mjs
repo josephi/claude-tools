@@ -1,0 +1,51 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { randomBytes } from 'node:crypto';
+
+const run = promisify(execFile);
+const HC = 'herdr-core';
+
+export async function hc(args) {
+  const { stdout } = await run(HC, args, { timeout: 15_000, maxBuffer: 8 * 1024 * 1024 });
+  return stdout;
+}
+
+export async function terminals() {
+  let listed;
+  try { listed = JSON.parse(await hc(['ls', '--json'])).terminals; } catch { return []; }
+  const details = await Promise.all(listed.map((t) => hc(['get', t.address, '--json']).then(JSON.parse, () => null)));
+  return details.filter(Boolean);
+}
+
+export const newSpaceId = () => `sp${randomBytes(16).toString('hex')}`;
+export const newTabId = () => `tb${randomBytes(16).toString('hex')}`;
+
+export function terminalName(text) {
+  const clean = text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9_]+/g, '-').replace(/^-+|-+$/g, '');
+  return clean.slice(0, 32).replace(/-+$/, '') || 'session';
+}
+
+export function startArgs({ name, cwd, labels, argv }) {
+  const flags = Object.entries(labels).filter(([, v]) => v).flatMap(([k, v]) => ['--label', `${k}=${v}`]);
+  return ['run', '--bg', '--json', '--keep', '--no-parent', '--no-notify', '--name', name, '--cwd', cwd, ...flags, '--', ...argv];
+}
+
+export async function start(spec) {
+  const taken = new Set((await terminals()).map((t) => t.name));
+  let name = terminalName(spec.name);
+  for (let i = 2; taken.has(name); i++) name = `${terminalName(spec.name).slice(0, 28)}-${i}`;
+  const answer = JSON.parse(await hc(startArgs({ ...spec, name })));
+  return answer.address ?? answer.terminal?.address ?? answer.terminal;
+}
+
+export const send = (address, text) => hc(['send', address, text]);
+export const label = (address, labels) => hc(['label', address, ...Object.entries(labels).map(([k, v]) => `${k}=${v ?? ''}`)]);
+
+export async function app(command, args) {
+  try {
+    const { stdout } = await run('herdr-app', ['do', command, JSON.stringify(args)], { timeout: 10_000 });
+    return stdout;
+  } catch {
+    return null;
+  }
+}

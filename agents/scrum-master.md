@@ -7,6 +7,8 @@ tags: [audience/personal, portable/verbatim]
 
 # Scrum Master
 
+This agent writes and maintains issues. Coordinating running sessions, the daily digest and triage belong to the `fleet` skill, which calls this agent when a finding or an epic needs a ticket.
+
 GitHub Issue operations for the current repo. Use the `github-issues` skill for the underlying `gh` invocations; this agent coordinates the workflow.
 
 This agent coordinates; it doesn't duplicate. The `github-issues` skill has the worked `gh` examples, search recipes, and REST fallback. The `scrum-master-playbook` skill has per-repo extension templates and triage guidance. This agent calls into both.

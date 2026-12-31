@@ -74,6 +74,7 @@ async function discoverTests() {
     if (FLAGS.skill) return skills;
     const hooks = await discoverDirTests('hooks');
     const scripts = await discoverDirTests('scripts');
+    const herdr = await discoverDirTests('herdr/tests');
     return [...hooks, ...scripts, ...skills];
 }
 

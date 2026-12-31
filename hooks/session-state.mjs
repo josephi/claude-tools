@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+// Records whether each herdr session is mid-turn, so `bench-fleet resume` can reopen what a crash or restart cut off.
+// Prints nothing and exits 0 always.
+
+import { pathToFileURL } from 'node:url';
+import { argv, env, exit, stdin } from 'node:process';
+import { readSession, removeSession, writeSession } from '../skills/fleet/scripts/lib/store.mjs';
+import { terminalLabels } from '../skills/fleet/scripts/lib/resume.mjs';
+
+const STATE = { SessionStart: 'idle', UserPromptSubmit: 'working', Stop: 'idle' };
+const LEFT_ON_PURPOSE = new Set(['prompt_input_exit', 'logout', 'clear', 'resume']);
+
+export function nextRecord(payload, previous, terminal, now = new Date().toISOString()) {
+  const state = STATE[payload.hook_event_name];
+  if (!state) return previous;
+  return {
+    ...previous, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
+    name: payload.session_title ?? previous?.name ?? null, state, at: now,
+  };
+}
+
+export const endedOnPurpose = (payload) => payload.hook_event_name === 'SessionEnd' && LEFT_ON_PURPOSE.has(payload.reason);
+
+async function main() {
+  const chunks = [];
+  for await (const chunk of stdin) chunks.push(chunk);
+  const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const terminal = env.HC_TERMINAL_ID;
+  if (!terminal || payload.agent_id || env.CLAUDE_CODE_ENTRYPOINT !== 'cli') return;
+  if (payload.hook_event_name === 'SessionEnd') {
+    if (endedOnPurpose(payload)) removeSession(payload.session_id);
+    return;
+  }
+  const record = nextRecord(payload, readSession(payload.session_id), terminal);
+  const labels = await terminalLabels(terminal).catch(() => null);
+  writeSession(labels ? { ...record, labels } : record);
+}
+
+if (import.meta.url === pathToFileURL(argv[1] ?? '').href) {
+  main().catch(() => {}).finally(() => exit(0));
+}
