@@ -7,6 +7,16 @@ tags: [audience/personal, portable/verbatim]
 
 # Task completion
 
+**Read the lane first:** `bench-fleet lane <issue or PR>`. In the `review` lane follow every step below. In the `ship` lane the owner has handed you the gates, so do not wait for them:
+
+- Step 3: open the PR ready, not as a draft. Run the `code-reviewer` agent, fix what it finds, push, and when nothing is open run `bench-fleet reviewed <pr>`.
+- Step 4: skip the wait for an OK. Skip the hourly loop unless a check is still running.
+- Step 5: when the checks pass, run `bench-fleet lane <pr>` again. On `ship`, `gh pr merge <pr> --squash --delete-branch --match-head-commit <sha>`. On `review`, report the reasons and stop there.
+- After the merge, run step 6, then `post-deploy-monitor` if the merge deploys something. If production is unhealthy, open the revert first.
+- Finish with `bench-fleet report "<what shipped, with links>"`.
+
+A cloud session always stops at a draft PR.
+
 Close out a task as one atomic unit. Do not stop mid-flow and ask for re-approval at each step unless something actually fails.
 
 ## 1. Run tests
@@ -97,8 +107,8 @@ Remove the marker when the user is done with it. The hook logs what it did to `<
 ## What not to do
 
 - Don't open a PR without running tests.
-- Don't publish the draft without user approval.
+- In the review lane, don't publish the draft without user approval.
 - Don't batch steps — each step happens in sequence, but the sequence happens as one flow, not with a user-approval gate between every step.
-- Don't auto-merge on approval without explicit user confirmation. Merging is shared-state and gets a gate.
+- In the review lane, don't merge without explicit user confirmation. In the ship lane the lane check is the gate, and an "ask" from the safety hook is the owner's to answer.
 - Don't auto-address review comments. The reviewer is asking the human; the human decides the response.
 - Don't `gh pr merge` without `--delete-branch` — leftover remote branches accumulate fast.

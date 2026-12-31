@@ -11,6 +11,26 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.6.0] - 2026-12-31
+
+> Run many sessions as one team: a scrum master, epic leads and workers, lanes that let low-risk work go to production alone, a safety hook for sessions without prompts, and cloud placement.
+
+### Added
+
+- **`bench-fleet` and the `fleet` skill.** `status`, `attention` and `digest` read every local and cloud session with its PR. `hq`, `epic`, `task` and `start` open sessions with the right brief, worktree and place. `tell` and `report` carry messages, `find` and `triage` collect findings outside the ticket, and `schedule` delivers the digest daily.
+- **Lanes.** `bench-fleet lane` answers `ship` or `review` from the risk of a ticket or a diff. Auth, payments, secrets, migrations, infrastructure, API contracts, dependencies and agent instructions always bring one question to the owner. A check that never ran is not a pass.
+- **`safety` hook.** Blocks what cannot be undone, asks before a merge in the review lane, a direct push to a base branch, a deploy or a publish, and pins ship merges to the checked commit. It holds in `bypassPermissions` mode. Claude Code 2.1.358 drops a hook's question when the same command also touches a protected path, so those become denials.
+- **Recovery.** `bench-fleet sessions`, `resume` and `pause` reopen sessions that a crash, a restart or a pause cut off.
+- **Links.** PR and issue references in a reply are drawn as links.
+- **Cloud.** Every cloud brief carries the working rules, since plugins installed on a laptop do not load there. `cloud/setup.sh` installs bench in a cloud environment at a pinned commit.
+- **`bench-fleet bar`.** Open worktrees, PRs waiting to merge and Claude usage, for the herdr status bar. The herdr mods and layout are in [herdr-bench-mods](https://github.com/josephi/herdr-bench-mods) and [herdr-bench-neon](https://github.com/josephi/herdr-bench-neon).
+- **Rules** `autonomy`, `side-findings` and `pr-links`.
+
+### Changed
+
+- **solution-architect** states data size, hot path, budget and complexity in every design, chooses algorithms and data structures on purpose, and names the design pattern that fits or says none is needed.
+- **task-completion** follows the lane: `ship` goes through merge and deploy without waiting, `review` is unchanged.
+
 ## [2.4.2] - 2026-12-01
 
 > The one-off importer (`import.mjs`) and its `pending-adaptation/` staging folder are gone; the plugin no longer pulls from another repo.

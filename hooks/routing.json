@@ -7,6 +7,21 @@
   ],
   "routes": [
     {
+      "id": "fleet",
+      "target": "skill:bench:fleet",
+      "when": [
+        "\\b(daily digest|scrum master (session|mode)|session fleet|bench-fleet)\\b",
+        "\\bwhat (is|are|'s) (every(one|body)|(all )?(the |my )?sessions) (doing|working on|up to)\\b",
+        "\\b(resume|reopen|restore)\\b[\\s\\S]{0,30}\\b(all|my|the)\\b[\\s\\S]{0,20}\\bsessions\\b",
+        "\\b(open|create|start)\\b[\\s\\S]{0,20}\\bspace\\b[\\s\\S]{0,30}\\bepic\\b",
+        "\\btriage\\b[\\s\\S]{0,30}\\b(inbox|findings)\\b"
+      ],
+      "unless": [
+        "\\b(explain|how does|what is a)\\b"
+      ],
+      "message": "This is about running sessions as a team. Use the bench:fleet skill: read the live state with `bench-fleet status`, `attention` or `digest` before answering, and lead with the one thing to do next."
+    },
+    {
       "id": "task-start",
       "target": "skill:bench:task-start",
       "requiresTaskRef": true,

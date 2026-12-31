@@ -1,11 +1,12 @@
 {
   "name": "bench",
-  "version": "2.4.2",
+  "version": "2.6.0",
   "private": true,
   "description": "Personal Claude Code plugin — rules, skills, agents and hooks.",
   "type": "module",
   "scripts": {
     "test": "node scripts/test.mjs",
+    "test:mod": "claude plugin test .",
     "lint": "node scripts/lint.mjs",
     "build": "node generate-claude-md.mjs",
     "eval": "node scripts/eval-triggers.mjs"
