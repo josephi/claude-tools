@@ -33,8 +33,8 @@ flowchart TD
 | `skills/fleet/scripts/lib/lane.mjs` | pure: facts about a task or diff in, `ship` or `review` with reasons out |
 | `skills/fleet/scripts/lib/place.mjs` | pure: facts about a task and the machine in, `local` or `cloud` with reasons out |
 | `hooks/safety.mjs` | blocks destructive commands, and asks before a merge or deploy in the review lane |
-| `hooks/links.tsx` | draws PR and issue references in a reply as links |
-| `herdr/` | theme, layout, and the `bench-side`, `bench-inbox`, `bench-review` and `bench-gh` mods |
+| `hooks/links.ts` | draws PR and issue references in a reply as links |
+| [herdr-bench-mods](https://github.com/josephi/herdr-bench-mods), [herdr-bench-neon](https://github.com/josephi/herdr-bench-neon) | the herdr panels and the layout; they read `bench-fleet` as JSON |
 
 ## Lanes
 

@@ -13,7 +13,7 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 
 ## [2.6.0] - 2026-12-31
 
-> Run many sessions as one team: a scrum master, epic leads and workers, lanes that let low-risk work go to production alone, a safety hook for sessions without prompts, cloud placement, and a herdr layout.
+> Run many sessions as one team: a scrum master, epic leads and workers, lanes that let low-risk work go to production alone, a safety hook for sessions without prompts, and cloud placement.
 
 ### Added
 
@@ -23,7 +23,7 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 - **Recovery.** `bench-fleet sessions`, `resume` and `pause` reopen sessions that a crash, a restart or a pause cut off.
 - **Links.** PR and issue references in a reply are drawn as links.
 - **Cloud.** Every cloud brief carries the working rules, since plugins installed on a laptop do not load there. `cloud/setup.sh` installs bench in a cloud environment at a pinned commit.
-- **`herdr/`.** A neon layout with a pet per session, a "Needs you" panel of questions and waiting PRs, a status bar with worktrees, PRs and Claude usage, a diff review with line comments that go to the session, and cards for GitHub links.
+- **`bench-fleet bar`.** Open worktrees, PRs waiting to merge and Claude usage, for the herdr status bar. The herdr mods and layout are in [herdr-bench-mods](https://github.com/josephi/herdr-bench-mods) and [herdr-bench-neon](https://github.com/josephi/herdr-bench-neon).
 - **Rules** `autonomy`, `side-findings` and `pr-links`.
 
 ### Changed

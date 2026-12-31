@@ -35,7 +35,6 @@ To register the marketplace by hand instead, add to `<config-dir>/plugins/known_
 | Hooks | 9 | safety, session-state, links, guard, route, nudge, session-identity, check-init, statusline |
 | MCP servers | 1 | chrome-devtools (`.mcp.json`) |
 | Bin helpers | 3 | `bench-fleet`, `project-key`, `project-cfg` |
-| Herdr layout | 1 | [`herdr/`](herdr/README.md) |
 
 ### Hooks
 
@@ -79,6 +78,8 @@ bench-fleet hq                              # open the scrum master
 bench-fleet epic owner/repo#12              # a space for an epic, with its lead
 bench-fleet schedule 09:00                  # the digest, every day
 ```
+
+The herdr side lives in its own repos: [herdr-bench-mods](https://github.com/josephi/herdr-bench-mods) (Needs you, diff review, GitHub cards, status bar) and [herdr-bench-neon](https://github.com/josephi/herdr-bench-neon) (the layout with pets).
 
 ## Repo structure
 
