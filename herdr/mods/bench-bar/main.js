@@ -72,6 +72,7 @@ export default class BenchBar extends View {
     return root
       .child(this.segment(t, "worktrees", div().size(7).rounded(2).bg(t.ring ?? t.done), worktrees))
       .child(this.segment(t, "prs", div().size(7).rounded_full().bg(readyColor), prs))
+      .when(Boolean(data.failed?.length), (el) => el.child(div().px(8).text_color(t.working).child(`PRs not read: ${(data.failed ?? []).join(", ")}`)))
       .child(div().flex_1())
       .when(Boolean(this.problem), (el) => el.child(div().px(8).text_color(t.working).child(this.problem ?? "")))
       .child(this.segment(t, "usage", claudeMark(14), ...(usage.length

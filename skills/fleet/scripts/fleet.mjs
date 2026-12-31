@@ -170,7 +170,7 @@ const commands = {
   },
 
   async hq() {
-    const { hq } = await snapshot({ withPrs: false });
+    const { hq } = await snapshot({ withPrs: false, strict: true });
     if (hq) return { note: 'the scrum master is already open', address: hq.address, name: hq.name };
     const folder = env.BENCH_REPOS_DIR?.trim() || join(homedir(), 'repos');
     return openTab({ name: 'scrum-master', cwd: folder, role: 'scrum', brief: hqBrief(), tabName: 'HQ' });
@@ -178,7 +178,7 @@ const commands = {
 
   async epic([ticket]) {
     const task = parseTask(ticket, here());
-    const snap = await snapshot({ withPrs: false });
+    const snap = await snapshot({ withPrs: false, strict: true });
     const open = snap.epics.find((e) => e.id === task.id && e.lead);
     if (open) return { note: 'this epic already has a lead', address: open.lead.address, name: open.lead.name };
     const issue = await readIssue(task);
@@ -205,7 +205,7 @@ const commands = {
     if (flags['dry-run']) return plan;
 
     await closeFinishedCloud();
-    const snap = await snapshot({ withPrs: false });
+    const snap = await snapshot({ withPrs: false, strict: true });
     const running = snap.nodes.find((n) => n.issue === task.id && n.role === 'task');
     if (running) return { note: 'a session already works on this ticket', name: running.name, address: running.address, url: running.url };
     const home = snap.epics.find((e) => e.id === epic);
@@ -228,7 +228,7 @@ const commands = {
     const epic = flags.epic ? parseTask(flags.epic, repo).id : null;
     const lane = oneOf(flags.lane, ['ship', 'review'], '--lane') ?? 'review';
     const goal = toKebab(flags.name ?? text).split('-').slice(0, 5).join('-') || 'work';
-    const snap = await snapshot({ withPrs: false });
+    const snap = await snapshot({ withPrs: false, strict: true });
     return openTab({
       name: `${repoName(repo)}__${goal}`, cwd, role: 'task', epic, lane, space: snap.epics.find((e) => e.id === epic)?.space ?? spaceOf(snap.nodes, repo),
       brief: freeBrief({ text, lane, epic }), tabName: goal,
@@ -421,13 +421,14 @@ async function startCloud({ root, name, brief, task, epic, lane }) {
 
 const percent = (window) => (window ? `${Math.round(window.used)}%` : 'unknown');
 
-export function barText({ worktrees, prs, usage }) {
-  const ready = prs.filter((pr) => !pr.isDraft).length;
+export function barText({ worktrees, prs, usage, failed }) {
+  const ready = prs.filter((pr) => !pr.isDraft && pr.checks !== 'fail' && pr.reviewDecision !== 'CHANGES_REQUESTED').length;
   return [
     `${worktrees.length} worktrees open`,
     `${prs.length} PRs to merge (${ready} ready, ${prs.length - ready} draft)`,
     `Claude: 5 hours ${percent(usage.limits?.five_hour)}, week ${percent(usage.limits?.seven_day)}`,
     ...usage.models.map((m) => `  ${m.model}: ${m.week.toLocaleString('en')} tokens this week on this computer`),
+    ...(failed.length ? [`could not read PRs of: ${failed.join(', ')}`] : []),
   ].join('\n');
 }
 

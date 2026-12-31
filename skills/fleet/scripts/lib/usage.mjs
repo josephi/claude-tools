@@ -17,8 +17,14 @@ export function saveLimits(rateLimits, now = Date.now()) {
   }
   if (!Object.keys(kept).length) return;
   const { at = 0, ...before } = readJson(LIMITS, {});
-  const same = JSON.stringify(before) === JSON.stringify(kept);
-  if (!same || now - at > 5 * 60_000) writeJson(LIMITS, { at: now, ...kept });
+  for (const [window, seen] of Object.entries(kept)) {
+    const last = before[window];
+    if (last?.resetsAt === seen.resetsAt) seen.used = Math.max(seen.used, last.used);
+    if (last?.resetsAt > seen.resetsAt) kept[window] = last;
+  }
+  const merged = { ...before, ...kept };
+  const same = JSON.stringify(before) === JSON.stringify(merged);
+  if (!same || now - at > 5 * 60_000) writeJson(LIMITS, { at: now, ...merged });
 }
 
 export function readLimits(now = Date.now()) {

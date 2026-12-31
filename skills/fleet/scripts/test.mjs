@@ -45,11 +45,11 @@ for (const [label, change] of [
   ['checks that never ran', { checks: 'none' }], ['running checks', { checks: 'pending' }], ['failed checks', { checks: 'fail' }], ['unknown checks', { checks: undefined }],
   ['no recorded review', { reviewClean: false }], ['a draft', { isDraft: true }], ['requested changes', { reviewDecision: 'CHANGES_REQUESTED' }],
   ['a required approval', { reviewDecision: 'REVIEW_REQUIRED' }], ['files that could not be read', { files: null }], ['an empty diff', { files: [] }],
-  ['no test', { files: [good.files[0]] }], ['too many lines', { files: [{ ...good.files[0], additions: MAX_CHANGED_LINES + 1 }, good.files[1]] }],
+  ['no test', { files: [good.files[0]] }], ['a test that only lost lines', { files: [good.files[0], { path: 'src/total.test.js', additions: 0, deletions: 80 }] }], ['too many lines', { files: [{ ...good.files[0], additions: MAX_CHANGED_LINES + 1 }, good.files[1]] }],
   ['too many files', { files: Array.from({ length: 16 }, (_, i) => ({ path: `src/${i}.test.js`, additions: 1, deletions: 0 })) }],
   ['someone else\'s repo', { ownRepo: false }], ['a repo the policy keeps in review', { policy: { ship: false } }], ['the review label', { labels: ['lane:review'] }],
 ]) step(`review: ${label}`, () => assert.equal(merge(change).lane, 'review'));
-for (const path of ['src/auth/login.ts', 'src/billing.js', '.env.production', 'db/migrations/3.py', 'infra/main.tf', '.github/workflows/ci.yml', 'Dockerfile', 'package-lock.json', 'openapi.yaml', '.claude/settings.json', 'CLAUDE.md', 'hooks/guard.mjs', 'src/authService.ts', 'AuthController.cs', 'src/requireAuth.ts', 'src/paymentService.ts', 'src/stripeWebhook.ts', 'vercel.json', 'fly.toml', 'rules/autonomy.md', 'skills/fleet/SKILL.md', 'agents/code-reviewer.md']) {
+for (const path of ['src/auth/login.ts', 'src/billing.js', '.env.production', 'db/migrations/3.py', 'infra/main.tf', '.github/workflows/ci.yml', 'Dockerfile', 'package-lock.json', 'openapi.yaml', '.claude/settings.json', 'CLAUDE.md', 'hooks/guard.mjs', 'src/authService.ts', 'AuthController.cs', 'src/requireAuth.ts', 'src/paymentService.ts', 'src/stripeWebhook.ts', 'vercel.json', 'fly.toml', 'rules/autonomy.md', 'skills/fleet/SKILL.md', 'agents/code-reviewer.md', 'skills/fleet/scripts/lib/lane.mjs', 'cloud/setup.sh', 'plugins/x/hooks/safety.mjs']) {
   step(`review: ${path}`, () => assert.equal(merge({ files: [...good.files, { path, additions: 1, deletions: 0 }] }).lane, 'review'));
 }
 for (const path of ['src/authors.js', 'src/ui/keyboard.js', 'docs/auth.md', 'src/environment.js', 'src/hooks/useMap.ts', 'src/commands/export.js']) {
@@ -238,6 +238,8 @@ step('when the live sessions cannot be read, nothing is resumed', () => {
   store.writeSession({ sessionId: id, cwd: box, state: 'working', at: new Date().toISOString() });
   const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'resume', '--all'], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
   assert.equal(r.status, 1);
+  const hq = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'hq'], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.match(hq.stderr, /nothing was started/);
   store.removeSession(id);
 });
 step('leaving on purpose forgets a session, being killed does not', () => {
@@ -283,6 +285,9 @@ step('limits are kept, and a window that has reset reads zero', () => {
   assert.equal(readLimits(NOW).five_hour.used, 7);
   assert.equal(readLimits(NOW + 120_000).five_hour.used, 0);
   assert.equal(readLimits(NOW + 120_000).seven_day.used, 14);
+  saveLimits({ five_hour: { used_percentage: 3, resets_at: NOW / 1000 + 60 } }, NOW);
+  assert.equal(readLimits(NOW).five_hour.used, 7, 'an idle session reports an older, lower number');
+  saveLimits({ five_hour: { used_percentage: 7, resets_at: NOW / 1000 + 60 }, seven_day: { used_percentage: 14, resets_at: NOW / 1000 + 9999 } }, NOW);
   saveLimits(undefined, NOW);
   assert.equal(readLimits(NOW).seven_day.used, 14);
 });

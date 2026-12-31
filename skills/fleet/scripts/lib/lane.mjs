@@ -16,7 +16,7 @@ const HARD_RISKS = [
     text: /\b(breaking change|public api)\b/i },
   { id: 'dependencies', path: /(^|\/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|go\.(mod|sum)|Cargo\.(toml|lock)|[^/]+\.csproj)$/i,
     text: /\b(upgrade|bump|major version)\b/i },
-  { id: 'agent instructions', path: /((^|\/)\.claude\/|(^|\/)CLAUDE\.md$|(^|\/)AGENTS\.md$|^hooks\/|(^|\/)(rules|skills|agents|commands)\/.*\.md$)/i,
+  { id: 'agent instructions', path: /((^|\/)\.claude\/|(^|\/)CLAUDE\.md$|(^|\/)AGENTS\.md$|^hooks\/|(^|\/)plugins\/.*\/hooks\/|^cloud\/|(^|\/)skills\/|(^|\/)(rules|agents|commands)\/.*\.md$)/i,
     text: /\bpermission rules\b/i },
 ];
 
@@ -56,7 +56,7 @@ function proofGaps({ files, checks, reviewDecision, reviewClean, isDraft }) {
   if (lines > MAX_CHANGED_LINES) gaps.push(`${lines} changed lines, over ${MAX_CHANGED_LINES}`);
   if (files.length > MAX_CHANGED_FILES) gaps.push(`${files.length} changed files, over ${MAX_CHANGED_FILES}`);
   const docsOnly = files.length > 0 && files.every((f) => DOC_PATH.test(f.path));
-  if (!docsOnly && !files.some((f) => TEST_PATH.test(f.path))) gaps.push('no test changed with the code');
+  if (!docsOnly && !files.some((f) => TEST_PATH.test(f.path) && f.additions > 0)) gaps.push('no test was added or extended with the code');
   if (checks !== 'pass') gaps.push(checks === 'none' ? 'no check has run' : `checks: ${checks ?? 'unknown'}`);
   if (reviewDecision === 'CHANGES_REQUESTED') gaps.push('changes were requested');
   if (reviewDecision === 'REVIEW_REQUIRED') gaps.push('the repo requires an approval');

@@ -18,10 +18,10 @@ import { branchContext, isBaseBranch } from './lib/task-context.mjs';
 
 const DEADLINE_MS = Number(env.BENCH_SAFETY_DEADLINE_MS) || 9000;
 const HOME = homedir();
-const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '(', 'time']);
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '(']);
 const WRAPPERS = {
   sudo: ['-u', '-g', '-h', '-p', '-C', '-T', '-U'], doas: ['-u', '-C'], env: ['-u', '-C', '-S'], timeout: ['-s', '-k', '--signal', '--kill-after'], nice: ['-n'], ionice: ['-c', '-n', '-p'],
-  xargs: ['-I', '-n', '-P', '-L', '-d', '-a', '-s', '-E'], exec: ['-a'], command: [], builtin: [], nohup: [], setsid: [], stdbuf: ['-i', '-o', '-e'],
+  xargs: ['-I', '-n', '-P', '-L', '-d', '-a', '-s', '-E'], exec: ['-a'], command: [], builtin: [], time: ['-f', '-o'], nohup: [], setsid: [], stdbuf: ['-i', '-o', '-e'],
   npx: ['-p', '--package', '-c'], bunx: ['-p', '--package'], pnpx: ['-p', '--package'],
 };
 const PACKAGE_RUNNERS = { npm: ['exec', 'x'], pnpm: ['dlx', 'exec'], yarn: ['dlx', 'exec'], bun: ['x'] };
@@ -70,7 +70,7 @@ function unwrap(words) {
       rest = skipFlags(rest.slice(1), WRAPPERS[name]);
       if (name === 'timeout') rest = rest.slice(1);
     } else if (PACKAGE_RUNNERS[name]?.includes(rest[1])) rest = skipFlags(rest.slice(2), []);
-    else return [name, ...rest.slice(1)];
+    else return [rest === words ? name : name.replace(/(?<=.)@[^@]*$/, ''), ...rest.slice(1)];
   }
 }
 
@@ -102,20 +102,30 @@ function positionals(args, valued) {
   return found;
 }
 
-function gitRule(args, ctx) {
+function gitCommand(args, cwd) {
   const words = [...args];
-  let dir = ctx.cwd;
+  let dir = cwd;
   while (words[0]?.startsWith('-')) {
     if (words[0] === '-C' && words[1]) dir = resolve(dir || '/', expandHome(words[1]));
     words.splice(0, ['-C', '-c', '--git-dir', '--work-tree'].includes(words[0]) ? 2 : 1);
   }
-  if (words.shift() !== 'push') return null;
+  return { dir, action: words[0], words: words.slice(1) };
+}
+
+function branchesAt(dir, ctx) {
+  const moved = ctx.switched?.dir === dir ? ctx.switched : null;
+  return moved?.certain ? [moved.branch] : [moved?.branch, ctx.branchOf(dir)];
+}
+
+function gitRule(args, ctx) {
+  const { dir, action, words } = gitCommand(args, ctx.cwd);
+  if (action !== 'push') return null;
   const refs = positionals(words, new Set(['-o', '--push-option', '--repo', '--receive-pack'])).slice(1);
   const targets = refs.map((ref) => ref.replace(/^\+/, '').split(':').at(-1).replace(/^refs\/heads\//, ''));
   const everything = words.some((w) => w === '--all' || w === '--mirror' || w === '--branches');
   const implicit = refs.length === 0 || targets.includes('HEAD') || targets.includes('@');
-  const branch = implicit && !everything ? ctx.switchedTo ?? ctx.branchOf(dir) : null;
-  const target = targets.find(isBaseBranch) ?? (isBaseBranch(branch) ? branch : null) ?? (everything ? 'every branch' : null);
+  const current = implicit && !everything ? branchesAt(dir, ctx).find(isBaseBranch) : null;
+  const target = targets.find(isBaseBranch) ?? current ?? (everything ? 'every branch' : null);
   if (!target) return null;
   const forced = refs.some((ref) => ref.startsWith('+')) || words.some((w) => /^(--force(-with-lease)?(=.*)?|-[a-z]*f[a-z]*)$/.test(w));
   return forced ? deny(`a force push to ${target} rewrites shared history.`) : ask(`This pushes straight to ${target}, with no PR.`);
@@ -130,9 +140,10 @@ function ghApiRule(args, line) {
   const method = (flagValue(args, '-X', '--method') ?? (sendsFields ? 'POST' : 'GET')).toUpperCase();
   if (GRAPHQL_CHANGES.test(line)) return ask('This merges or changes a branch through the API, without the lane check.');
   if (method === 'GET' || /\bapi\s+(.*\s)?graphql\b/.test(line)) return null;
-  if (/(pulls\/[^/\s]+\/(merge|ccr\/auto_merge)|\/merges)\b/.test(line)) return ask('This merges through the API, without the lane check.');
+  const endpoint = positionals(args, GH_VALUES)[1] ?? '';
+  if (/(pulls\/[^/\s]+\/(merge|ccr\/auto_merge)|\/merges)\b/.test(endpoint)) return ask('This merges through the API, without the lane check.');
   if (method === 'DELETE') return ask('This deletes something on GitHub.');
-  if (/(rulesets|\/protection|\/dispatches|\/git\/refs|\/contents\/|\/actions\/(secrets|variables))/.test(line)) return ask('This changes a branch, its protection or a secret, or starts a workflow, through the API.');
+  if (/(rulesets|\/protection|\/dispatches|\/git\/refs|\/contents\/|\/actions\/(secrets|variables))/.test(endpoint)) return ask('This changes a branch, its protection or a secret, or starts a workflow, through the API.');
   return null;
 }
 
@@ -163,7 +174,7 @@ function fleetRule(args) {
 const DEPLOYS = [
   /^terraform\s+(.*\s)?(apply|destroy|import|state\s+(rm|mv|push))\b/, /^kubectl\s+(.*\s)?(apply|delete|scale|rollout\s+(restart|undo)|drain|patch|replace)\b/,
   /^helm\s+(.*\s)?(install|upgrade|uninstall|rollback)\b/, /^gcloud\s+.*\b(deploy|delete|update-traffic|add-iam-policy-binding|remove-iam-policy-binding|set-iam-policy)\b/,
-  /^(firebase|fly|flyctl|railway|wrangler|serverless|sls)\s+(deploy|publish|up)\b/, /^(vercel|netlify)\s.*--prod\b/,
+  /^(firebase|firebase-tools|fly|flyctl|railway|wrangler|serverless|sls)\s+(deploy|publish|up)\b/, /^(vercel|netlify)\s.*--prod\b/,
   /^(npm|yarn|pnpm|bun)\s+(-\S+\s+)*publish\b/, /^(aws|az)\s+.*\b(delete|deploy|terminate|rm|rb)\b/, /^(gsutil|bq)\s+.*\brm\b/,
   /^((yarn|pnpm|bun|npm run)\s+)?prisma\s+(migrate\s+(reset|deploy)|db\s+push)\b/, /^supabase\s+(db\s+(push|reset)|functions\s+deploy)\b/,
 ];
@@ -172,7 +183,7 @@ const SQL_CLIENTS = new Set(['psql', 'mysql', 'mariadb', 'sqlite3', 'sqlcmd', 'm
 const DESTROYS_DATA = /\b(drop\s+(table|column|database|schema)|truncate\s|delete\s+from)|\.(drop|dropDatabase|deleteMany)\(/i;
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\s*(?:\n|$)/g;
 const heredocs = (command) => [...command.matchAll(HEREDOC)].map((m) => m[3]);
-const readsInput = (args) => !args.some((a) => a !== '-' && !a.startsWith('-'));
+const readsInput = (args) => args.some((a) => /^-[a-z]*s$/.test(a)) || !args.some((a) => a !== '-' && !a.startsWith('-'));
 
 function commandRules({ words, fedByPipe }, ctx) {
   const [name, ...args] = unwrap(words);
@@ -180,6 +191,7 @@ function commandRules({ words, fedByPipe }, ctx) {
   const line = [name, ...args].join(' ');
   const inner = (text) => (ctx.depth < 4 ? assess(text, { ...ctx, depth: ctx.depth + 1 }) : []);
 
+  if (name === 'eval') return inner(args.join(' '));
   if (SHELLS.has(name)) {
     const at = args.findIndex((a) => /^-[a-z]*c$/.test(a));
     if (at >= 0 && args[at + 1]) return inner(args[at + 1]);
@@ -223,10 +235,14 @@ export function holdable(verdict, command) {
 
 const strictest = (verdicts) => verdicts.find((v) => v?.decision === 'deny') ?? verdicts.find((v) => v?.decision === 'ask') ?? null;
 
-function switchedBranch(name, args) {
-  if (name !== 'git' || !['switch', 'checkout'].includes(args[0])) return null;
-  const created = flagValue(args, '-c', '-b', '-C', '-B');
-  return created ?? positionals(args.slice(1), new Set())[0] ?? null;
+// `git checkout x` moves to a branch or restores a file, and only git knows which, so both branches stay possible.
+function switchOf(name, args, cwd) {
+  if (name !== 'git') return null;
+  const { dir, action, words } = gitCommand(args, cwd);
+  if (!['switch', 'checkout'].includes(action) || words.includes('--')) return null;
+  const created = flagValue(words, '-c', '-b', '-C', '-B', '--create', '--orphan');
+  const branch = created ?? positionals(words, new Set())[0];
+  return branch ? { dir, branch, certain: action === 'switch' || Boolean(created) } : null;
 }
 
 export function assess(command, ctx) {
@@ -241,18 +257,18 @@ export function assess(command, ctx) {
   if ((fetches || names.includes('nc')) && commands.some((c) => c.words.some((w) => CREDENTIALS.test(w)))) found.push(deny('this sends a credentials file over the network.'));
   if (/\b(sh|bash|zsh|source|python3?)\s+<\(\s*(curl|wget)\b/.test(masked)) found.push(ask('This downloads a script and runs it at once.'));
 
-  let { cwd, switchedTo } = context;
+  let { cwd, switched } = context;
   let previous = null;
   for (const simple of commands) {
     const [name, ...args] = unwrap(simple.words);
-    found.push(...commandRules(simple, { ...context, cwd, switchedTo, previous, fetches }).filter(Boolean).map((v) => ({ cwd, ...v })));
-    if (name === 'cd' && args[0]) [cwd, switchedTo] = [resolve(cwd || '/', expandHome(args[0])), null];
-    if (name === 'cd' && !args[0]) [cwd, switchedTo] = [HOME, null];
-    switchedTo = switchedBranch(name, args) ?? switchedTo;
+    found.push(...commandRules(simple, { ...context, cwd, switched, previous, fetches }).filter(Boolean).map((v) => ({ cwd, ...v })));
+    if (name === 'cd' && args[0]) cwd = resolve(cwd || '/', expandHome(args[0]));
+    if (name === 'cd' && !args[0]) cwd = HOME;
+    switched = switchOf(name, args, cwd) ?? switched;
     previous = [name, ...args];
   }
   if (context.depth < 4) {
-    for (const inner of commandSubstitutions(command)) found.push(...assess(inner, { ...context, cwd, switchedTo, depth: context.depth + 1 }));
+    for (const inner of commandSubstitutions(command)) found.push(...assess(inner, { ...context, cwd, switched, depth: context.depth + 1 }));
     for (const { target } of bashWriteTargets(command)) found.push(guardedFile(expandHome(target), cwd));
   }
   return found.filter(Boolean);

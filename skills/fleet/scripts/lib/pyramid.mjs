@@ -95,9 +95,10 @@ export function buildPyramid(nodes) {
   return { hq, epics: [...epics.values()], loose, counts };
 }
 
-export async function snapshot({ maxAgeMs, withPrs = true } = {}) {
+export async function snapshot({ maxAgeMs, withPrs = true, strict = false } = {}) {
   const failed = [];
   const readable = localSessions().catch((error) => {
+    if (strict) throw new Error(`the running sessions could not be read, so nothing was started: ${String(error.message).split('\n')[0]}`);
     failed.push({ repo: 'the session list', error: String(error.message).split('\n')[0] });
     return [];
   });
