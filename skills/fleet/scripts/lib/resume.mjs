@@ -1,7 +1,8 @@
 import { kill } from 'node:process';
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { uptime } from 'node:os';
 import { join } from 'node:path';
-import { hc, newSpaceId, newTabId, start, terminals, typeInShell } from './herdr.mjs';
+import { closedAddresses, hc, newSpaceId, newTabId, start, terminals, typeInShell } from './herdr.mjs';
 import { localSessions } from './pyramid.mjs';
 import { fleetDir, readSession, readSessions, removeSession, writeSession } from './store.mjs';
 import { CONTINUE } from './brief.mjs';
@@ -9,16 +10,20 @@ import { CONTINUE } from './brief.mjs';
 const KEEP_MS = 14 * 24 * 3_600_000;
 const SHELL = /^-?(ba|z|fi|da)?sh$/;
 
-export function resumable(records, liveIds, now = Date.now()) {
+const closedByOwner = (record, { closed, bootedAt }) =>
+  record.state !== 'working' && !record.paused && closed.has(record.terminal) && Date.parse(record.at) > bootedAt;
+
+export function resumable(records, liveIds, { now = Date.now(), closed = new Set(), bootedAt = 0 } = {}) {
   return records
     .filter((r) => r.state !== 'ended' && !liveIds.has(r.sessionId) && now - Date.parse(r.at) < KEEP_MS)
+    .filter((r) => !closedByOwner(r, { closed, bootedAt }))
     .map((r) => ({ sessionId: r.sessionId, name: r.name ?? r.sessionId.slice(0, 8), cwd: r.cwd, state: r.state === 'working' ? 'interrupted' : 'idle', since: r.at }))
     .sort((a, b) => (a.state === b.state ? b.since.localeCompare(a.since) : a.state === 'interrupted' ? -1 : 1));
 }
 
 export async function listResumable() {
-  const live = new Set((await localSessions()).map((s) => s.sessionId));
-  return resumable(readSessions(), live);
+  const [sessions, closed] = await Promise.all([localSessions(), closedAddresses()]);
+  return resumable(readSessions(), new Set(sessions.map((s) => s.sessionId)), { closed, bootedAt: Date.now() - uptime() * 1000 });
 }
 
 const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;

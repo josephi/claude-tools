@@ -17,8 +17,10 @@ export function nextRecord(payload, previous, terminal, now = new Date().toISOSt
   const compacted = payload.hook_event_name === 'SessionStart' && payload.source === 'compact';
   const state = compacted ? previous?.state ?? 'idle' : STATE[payload.hook_event_name];
   if (!state) return previous;
+  const { paused, ...kept } = previous ?? {};
+  if (paused && payload.hook_event_name === 'Stop') kept.paused = true;
   return {
-    ...previous, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
+    ...kept, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
     name: payload.session_title ?? previous?.name ?? null, state, at: now,
   };
 }
@@ -43,7 +45,7 @@ async function main() {
   writeSession(record);
   if (payload.hook_event_name === 'Stop') return;
   const labels = await terminalLabels(terminal).catch(() => null);
-  if (labels) writeSession({ ...record, labels });
+  if (labels) writeSession({ ...(readSession(payload.session_id) ?? record), labels });
 }
 
 if (import.meta.url === pathToFileURL(argv[1] ?? '').href) {
