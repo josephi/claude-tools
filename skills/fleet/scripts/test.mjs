@@ -2,7 +2,7 @@
 // Usage: node skills/fleet/scripts/test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ const { buildPyramid, localNodes, matchPr, startingNodes } = await import('./lib
 const { parseTask, rollupOf } = await import('./lib/github.mjs');
 const { freeBrief, taskBrief } = await import('./lib/brief.mjs');
 const { digestText } = await import('./lib/digest.mjs');
-const { folderFor, isSamePane, keptLabels, oneAtATime, resumable, resumeArgv, savedConversations } = await import('./lib/resume.mjs');
+const { folderFor, isSamePane, keptLabels, oneAtATime, resumable, resumeArgv } = await import('./lib/resume.mjs');
 const { startArgs, terminalName } = await import('./lib/herdr.mjs');
 const { branchFor, cloudAnswer, statusText } = await import('./fleet.mjs');
 const { units } = await import('./lib/schedule.mjs');
@@ -233,38 +233,56 @@ step('only a cut-off session is told to continue', () => {
   assert.equal(resumeArgv({ sessionId: id, state: 'idle' }).length, 3);
   assert.match(resumeArgv({ sessionId: id, state: 'interrupted' })[3], /Do not repeat a step/);
 });
-step('a session with no saved conversation is not offered, unless the conversations cannot be read', () => {
-  const projects = join(box, 'saved-projects');
-  mkdirSync(join(projects, '-r'), { recursive: true });
-  writeFileSync(join(projects, '-r', `${id}.jsonl`), '');
-  const records = [id, other].map((sessionId) => ({ sessionId, cwd: '/r', state: 'idle', at: new Date().toISOString() }));
-  const offered = (saved) => resumable(records, new Set(), { saved }).map((r) => r.sessionId).sort();
-  assert.deepEqual(offered(savedConversations(projects)), [id]);
-  assert.deepEqual(offered(savedConversations(join(box, 'missing'))), [id, other]);
+step('a session with no saved conversation is not offered; one that never recorded it still is', () => {
+  const at = new Date().toISOString();
+  const records = [['saved', '/p/a.jsonl'], ['empty', '/p/b.jsonl'], ['older', undefined]].map(([sessionId, transcript]) => ({ sessionId, transcript, cwd: '/r', state: 'idle', at }));
+  const offered = resumable(records, new Set(), { exists: (path) => path === '/p/a.jsonl' });
+  assert.deepEqual(offered.map((r) => r.sessionId).sort(), ['older', 'saved']);
+  const started = nextRecord({ hook_event_name: 'SessionStart', session_id: id, cwd: '/r', transcript_path: '/p/a.jsonl' }, null, 't1');
+  assert.equal(started.transcript, '/p/a.jsonl');
+  assert.equal(nextRecord({ hook_event_name: 'Stop', session_id: id }, started, 't1').transcript, '/p/a.jsonl');
 });
-step('a session whose worktree was removed reopens in the main checkout and is told so', () => {
-  const main = join(box, 'repo');
-  const worktree = join(main, '.claude', 'worktrees', 'fix-1');
-  assert.equal(folderFor(worktree), null);
-  mkdirSync(main);
-  assert.equal(folderFor(worktree), main);
-  mkdirSync(worktree, { recursive: true });
-  assert.equal(folderFor(worktree), worktree);
-  assert.equal(folderFor(join(box, 'gone')), null);
+step('a session reopens in the closest folder that is left', () => {
+  const at = (...left) => (path) => left.includes(path);
+  const worktree = '/repo/.claude/worktrees/fix-1';
+  assert.deepEqual(folderFor(`${worktree}/src`, at('/repo', worktree, `${worktree}/src`)), { cwd: `${worktree}/src`, worktreeGone: false });
+  assert.deepEqual(folderFor(`${worktree}/src`, at('/repo', worktree)), { cwd: worktree, worktreeGone: false });
+  assert.deepEqual(folderFor(worktree, at('/repo')), { cwd: '/repo', worktreeGone: true });
+  assert.equal(folderFor(worktree, at()), null);
+  assert.equal(folderFor('/gone', at('/repo')), null);
+});
+step('a session moved to the main checkout is told so, and an idle one gets no new turn', () => {
   assert.match(resumeArgv({ sessionId: id, state: 'interrupted', worktreeGone: true })[3], /do not edit here/);
   assert.doesNotMatch(resumeArgv({ sessionId: id, state: 'interrupted', worktreeGone: false })[3], /do not edit here/);
-  assert.equal(resumeArgv({ sessionId: id, state: 'idle', worktreeGone: true }).length, 3);
+  const idle = resumeArgv({ sessionId: id, state: 'idle', worktreeGone: true });
+  assert.deepEqual([idle.length, idle[3]], [5, '--append-system-prompt']);
 });
-step('resume fails out loud when a session cannot be reopened', () => {
+step('resume opens what it can, then names every session it could not', () => {
   const bin = join(box, 'bin-gone');
   mkdirSync(bin);
+  const started = join(box, 'started');
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "[]"\n', { mode: 0o755 });
-  writeFileSync(join(bin, 'herdr-core'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  store.writeSession({ sessionId: id, name: 'lost', cwd: join(box, 'gone'), state: 'working', at: new Date().toISOString() });
-  const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'resume', '--all'], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: join(box, 'no-config'), PATH: `${bin}:${process.env.PATH}` } });
-  store.removeSession(id);
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /0 reopened, 1 not: lost \(folder is gone/);
+  writeFileSync(join(bin, 'herdr-core'), `#!/bin/sh
+case "$*" in
+  run*refused*) echo "core refused" >&2; exit 1;;
+  run*) echo "$*" >> '${started}'; echo '{"address":"t9"}';;
+  *) echo '{"terminals":[]}';;
+esac
+`, { mode: 0o755 });
+  const cli = (...args) => spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'resume', ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  const third = '33333333-3333-4333-8333-333333333333';
+  const record = { cwd: box, state: 'working' };
+  store.writeSession({ ...record, sessionId: id, name: 'lost', cwd: join(box, 'gone'), at: '2099-01-03T00:00:00Z' });
+  store.writeSession({ ...record, sessionId: other, name: 'refused', at: '2099-01-02T00:00:00Z' });
+  store.writeSession({ ...record, sessionId: third, name: 'fine', at: '2099-01-01T00:00:00Z' });
+  const all = cli('--all');
+  const missing = cli('44444444-4444-4444-8444-444444444444');
+  for (const sessionId of [id, other, third]) store.removeSession(sessionId);
+  assert.equal(all.status, 1);
+  assert.match(all.stderr, /1 reopened, 2 not: lost \(folder is gone.*refused \(.*core refused/s);
+  assert.match(readFileSync(started, 'utf8'), /fine/);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /44444444.*not a stopped session/);
 });
 step('a turn that starts and never stops is recorded as working', () => {
   let record = nextRecord({ hook_event_name: 'SessionStart', session_id: id, cwd: '/r' }, null, 't1');
@@ -302,7 +320,7 @@ step('the sessions command hides a closed pane, and hides nothing when herdr can
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "[]"\n', { mode: 0o755 });
   const listed = (core) => {
     writeFileSync(join(bin, 'herdr-core'), `#!/bin/sh\n${core}\n`, { mode: 0o755 });
-    const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'sessions', '--json'], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: join(box, 'no-config'), PATH: `${bin}:${process.env.PATH}` } });
+    const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'fleet.mjs'), 'sessions', '--json'], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
     return JSON.parse(r.stdout).sessions.map((s) => s.sessionId).sort();
   };
   const at = new Date().toISOString();

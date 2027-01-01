@@ -21,6 +21,7 @@ export function nextRecord(payload, previous, terminal, now = new Date().toISOSt
   if (paused && payload.hook_event_name === 'Stop') kept.paused = true;
   return {
     ...kept, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
+    transcript: payload.transcript_path ?? previous?.transcript,
     name: payload.session_title ?? previous?.name ?? null, state, at: now,
   };
 }

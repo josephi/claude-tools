@@ -17,8 +17,8 @@ Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in t
 
 ### Fixed
 
-- **A removed worktree.** `bench-fleet resume` reopens the session in the main checkout, and tells a cut-off one to check whether its task already merged.
-- **Silent failures.** `resume` exits with an error that names each session it could not reopen. Before, it reported success.
+- **A removed worktree.** `bench-fleet resume` reopens the session in the main checkout and tells it that the worktree is gone.
+- **Silent failures.** `resume` tries every session, then exits with an error that names each one it could not reopen. Before, it reported success or stopped at the first failure.
 - **Empty sessions.** A session with no saved conversation, such as a finished cloud launcher, is no longer offered.
 
 ## [2.6.1] - 2026-12-31
