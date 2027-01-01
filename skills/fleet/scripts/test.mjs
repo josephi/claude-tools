@@ -241,6 +241,9 @@ step('a session with no saved conversation is not offered; one that never record
   const started = nextRecord({ hook_event_name: 'SessionStart', session_id: id, cwd: '/r', transcript_path: '/p/a.jsonl' }, null, 't1');
   assert.equal(started.transcript, '/p/a.jsonl');
   assert.equal(nextRecord({ hook_event_name: 'Stop', session_id: id }, started, 't1').transcript, '/p/a.jsonl');
+  const resumed = { hook_event_name: 'SessionStart', source: 'resume', session_id: id, cwd: '/r', transcript_path: '/moved/a.jsonl' };
+  assert.equal(nextRecord(resumed, started, 't1').transcript, '/p/a.jsonl');
+  assert.equal(nextRecord(resumed, null, 't1').transcript, undefined);
 });
 step('a session reopens in the closest folder that is left', () => {
   const at = (...left) => (path) => left.includes(path);
@@ -255,7 +258,8 @@ step('a session moved to the main checkout is told so, and an idle one gets no n
   assert.match(resumeArgv({ sessionId: id, state: 'interrupted', worktreeGone: true })[3], /do not edit here/);
   assert.doesNotMatch(resumeArgv({ sessionId: id, state: 'interrupted', worktreeGone: false })[3], /do not edit here/);
   const idle = resumeArgv({ sessionId: id, state: 'idle', worktreeGone: true });
-  assert.deepEqual([idle.length, idle[3]], [5, '--append-system-prompt']);
+  assert.deepEqual(idle.slice(3, -1), ['--system-prompt-snapshot', 'off', '--append-system-prompt']);
+  assert.match(idle.at(-1), /do not edit here/);
 });
 step('resume opens what it can, then names every session it could not', () => {
   const bin = join(box, 'bin-gone');

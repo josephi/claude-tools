@@ -43,7 +43,7 @@ const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 
 export function resumeArgv(session) {
   const resumed = ['claude', '--resume', session.sessionId];
-  if (session.state !== 'interrupted') return session.worktreeGone ? [...resumed, '--append-system-prompt', WORKTREE_GONE] : resumed;
+  if (session.state !== 'interrupted') return session.worktreeGone ? [...resumed, '--system-prompt-snapshot', 'off', '--append-system-prompt', WORKTREE_GONE] : resumed;
   return [...resumed, session.worktreeGone ? `${CONTINUE} ${WORKTREE_GONE}` : CONTINUE];
 }
 
