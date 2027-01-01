@@ -17,10 +17,13 @@ export function nextRecord(payload, previous, terminal, now = new Date().toISOSt
   const compacted = payload.hook_event_name === 'SessionStart' && payload.source === 'compact';
   const state = compacted ? previous?.state ?? 'idle' : STATE[payload.hook_event_name];
   if (!state) return previous;
+  // SessionStart on a resume names a file under the current folder, even when the conversation is saved under another one.
+  const savedAt = payload.source === 'resume' ? null : payload.transcript_path;
   const { paused, ...kept } = previous ?? {};
   if (paused && payload.hook_event_name === 'Stop') kept.paused = true;
   return {
     ...kept, sessionId: payload.session_id, cwd: previous?.cwd ?? payload.cwd, terminal,
+    transcript: savedAt ?? previous?.transcript,
     name: payload.session_title ?? previous?.name ?? null, state, at: now,
   };
 }

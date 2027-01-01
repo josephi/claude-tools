@@ -75,3 +75,4 @@ export function freeBrief({ text, lane, epic }) {
 }
 
 export const CONTINUE = 'This session was cut off in the middle of its work and has just been reopened. Check the state of the files, the branch and anything that was running, then continue where you stopped. Do not repeat a step that already happened, such as a push, a merge, a deploy or a message.';
+export const WORKTREE_GONE = 'Its worktree was removed, usually because the task merged, so you are now in the main checkout. Check whether the task is finished before anything else. If there is more to do, make a new worktree first and do not edit here.';

@@ -11,6 +11,16 @@ The `SessionStart` hook reads this file and shows every entry between the last-i
 
 Section headings (`### Added`, `### Fixed`, …) are rendered with an emoji in the report, so keep to the Keep a Changelog set.
 
+## [2.6.2] - 2027-01-01
+
+> Resume brings back a session whose worktree was removed, and says so when one cannot be reopened.
+
+### Fixed
+
+- **A removed worktree.** `bench-fleet resume` reopens the session in the main checkout and tells it that the worktree is gone.
+- **Silent failures.** `resume` tries every session, then exits with an error that names each one it could not reopen. Before, it reported success or stopped at the first failure.
+- **Empty sessions.** A session with no saved conversation, such as a finished cloud launcher, is no longer offered.
+
 ## [2.6.1] - 2026-12-31
 
 > Resume no longer reopens idle sessions whose pane you closed.

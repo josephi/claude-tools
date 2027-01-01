@@ -327,8 +327,13 @@ const commands = {
     return oneAtATime(async () => {
       const sessions = await listResumable();
       const chosen = ids.length ? sessions.filter((s) => ids.includes(s.sessionId)) : sessions.filter((s) => all || s.state === 'interrupted');
+      const unknown = ids.filter((id) => !sessions.some((s) => s.sessionId === id));
+      const failed = unknown.map((id) => `${id} (not a stopped session)`);
       const resumed = [];
-      for (const session of chosen) resumed.push(await resume(session));
+      for (const session of chosen) {
+        try { resumed.push(await resume(session)); } catch (error) { failed.push(`${session.name} (${String(error.stderr || error.message).trim()})`); }
+      }
+      if (failed.length) throw new Error(`${resumed.length} reopened, ${failed.length} not: ${failed.join(', ')}`);
       return { resumed };
     });
   },
