@@ -329,6 +329,8 @@ const commands = {
       const chosen = ids.length ? sessions.filter((s) => ids.includes(s.sessionId)) : sessions.filter((s) => all || s.state === 'interrupted');
       const resumed = [];
       for (const session of chosen) resumed.push(await resume(session));
+      const failed = resumed.filter((s) => s.error);
+      if (failed.length) throw new Error(`${resumed.length - failed.length} reopened, ${failed.length} not: ${failed.map((s) => `${s.name} (${s.error})`).join(', ')}`);
       return { resumed };
     });
   },
